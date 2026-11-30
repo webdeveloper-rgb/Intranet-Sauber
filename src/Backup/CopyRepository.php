@@ -158,7 +158,7 @@ function copias_sin_recibir_cache(PDO $pdo): array
     if (is_string($payload)) {
         $cached = json_decode($payload, true);
         if (is_array($cached)) {
-            copias_sin_recibir_registrar($pdo, $cached);
+            copias_sin_recibir_registrar($pdo, $cached, true);
             return $cached;
         }
     }
