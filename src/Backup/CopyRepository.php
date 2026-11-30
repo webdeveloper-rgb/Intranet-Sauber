@@ -55,7 +55,7 @@ function copia_obtener(int $id): ?array
 function copias_sin_recibir(PDO $pdo): array
 {
     $sql = "SELECT CONCAT('sin-copia-', e.id) AS id,e.id AS equipo_id,
-            DATE_FORMAT(DATE_ADD(DATE_SUB(CURDATE(), INTERVAL d.dias DAY), INTERVAL 1 DAY),'%Y-%m-%d %H:%i') AS fecha,
+            DATE_FORMAT(NOW(),'%Y-%m-%d %H:%i') AS fecha,
             DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL d.dias DAY),'%Y-%m-%d') AS fecha_esperada,
             c.nombre AS cliente, e.nombre AS equipo, e.tipo, e.programa, e.software,
             DATE_FORMAT(cp.ultima,'%Y-%m-%d %H:%i') AS ultima_copia,
