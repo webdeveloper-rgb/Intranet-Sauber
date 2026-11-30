@@ -151,7 +151,7 @@ function copias_sin_recibir_registrar(PDO $pdo, array $rows, bool $limpiarObsole
 
 function copias_sin_recibir_cache(PDO $pdo): array
 {
-    $key = hash('sha256', 'copias_sin_recibir:v5');
+    $key = hash('sha256', 'copias_sin_recibir:v6');
     $st = $pdo->prepare('SELECT payload FROM panel_cache WHERE cache_key=? AND expires_at>NOW()');
     $st->execute([$key]);
     $payload = $st->fetchColumn();

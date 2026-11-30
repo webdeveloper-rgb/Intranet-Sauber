@@ -204,7 +204,7 @@ function equipos_combinar(PDO $pdo, int $destinoId, array $origenIds, string $to
         foreach ($maquinas as [$maquinaVirtual, $tarea]) {
             correo_resolver_errores_equipo($destinoId, $pdo, $maquinaVirtual, $tarea);
         }
-        $cacheKey = hash('sha256', 'copias_sin_recibir:v5');
+        $cacheKey = hash('sha256', 'copias_sin_recibir:v6');
         $pdo->prepare('DELETE FROM panel_cache WHERE cache_key=?')->execute([$cacheKey]);
         $q = $pdo->prepare('SELECT nombre FROM equipos WHERE id=?');
         $q->execute([$destinoId]);
