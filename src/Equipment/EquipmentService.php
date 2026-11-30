@@ -310,6 +310,10 @@ function equipos_guardar_dias_copia(int $equipoId, $dias): void
         if (!$st->fetchColumn())
             throw new ApiError('Equipo no encontrado');
     }
+    try {
+        copias_sin_recibir_cache($pdo);
+    } catch (Throwable $e) {
+    }
 }
 
 function equipos_desasignar_cliente(int $equipoId): int
