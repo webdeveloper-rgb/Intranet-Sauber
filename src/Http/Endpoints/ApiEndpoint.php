@@ -103,5 +103,5 @@ try {
     fail('Acción desconocida', 404);
 } catch (Throwable $ex) {
     error_log('[copias] ' . $ex->getMessage());
-    fail(cfg('debug') ? $ex->getMessage() : 'Error interno del servidor', 500);
+    fail($ex->getMessage(), 500);
 }
