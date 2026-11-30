@@ -8,7 +8,7 @@ const DIAS_SEMANA = [
 
 export default function HorarioSemana({ equipo, onSaved }) {
   const horarioActual = /^[01]{7}$/.test(equipo.dias_copia || '') && equipo.dias_copia.includes('1')
-    ? equipo.dias_copia : '1111111';
+    ? equipo.dias_copia : '1111000';
   const [dias, setDias] = useState(horarioActual);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');

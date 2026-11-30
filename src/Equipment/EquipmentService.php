@@ -63,15 +63,17 @@ function asegurar_tablas_equipos(PDO $pdo): void
     if ($vigNuevo)
         $pdo->exec('ALTER TABLE equipos ADD COLUMN vigilar TINYINT(1) NOT NULL DEFAULT 1');
     if (!in_array('dias_copia', $columns, true))
-        $pdo->exec("ALTER TABLE equipos ADD COLUMN dias_copia CHAR(7) NOT NULL DEFAULT '1111111'");
+        $pdo->exec("ALTER TABLE equipos ADD COLUMN dias_copia CHAR(7) NOT NULL DEFAULT '1111000'");
     if (!in_array('error_reviewed_at', $columns, true))
         $pdo->exec('ALTER TABLE equipos ADD COLUMN error_reviewed_at DATETIME NULL');
     if (!in_array('error_reviewed_by', $columns, true))
         $pdo->exec('ALTER TABLE equipos ADD COLUMN error_reviewed_by VARCHAR(50) NULL');
     if (!in_array('error_review_desc', $columns, true))
         $pdo->exec('ALTER TABLE equipos ADD COLUMN error_review_desc TEXT NULL');
-    $pdo->exec("UPDATE equipos SET dias_copia='1111111'
+    $pdo->exec("UPDATE equipos SET dias_copia='1111000'
         WHERE dias_copia IS NULL OR dias_copia NOT REGEXP '^[01]{7}$' OR dias_copia NOT LIKE '%1%'");
+    // Equipos que nunca se configuraron (valor por defecto antiguo) pasan a L-V.
+    $pdo->exec("UPDATE equipos SET dias_copia='1111000' WHERE dias_copia='1111111'");
     $pdo->exec('CREATE TABLE IF NOT EXISTS tareas_estado (nombre VARCHAR(50) NOT NULL PRIMARY KEY, ultima DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
 
     $copyColumns = $pdo->query("SELECT column_name FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='copias'")->fetchAll(PDO::FETCH_COLUMN);
