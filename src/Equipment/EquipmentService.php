@@ -464,9 +464,11 @@ function correo_resolver_errores_equipo(int $equipoId, ?PDO $pdo = null, ?string
     $tareasCoincidentes = [$tarea];
     if ($tareaNorm !== '') {
         $qTareas = $pdo->prepare("SELECT DISTINCT tarea FROM (
-            SELECT tarea FROM copias WHERE equipo_id=? AND estado='ERROR'{$filtroVm} AND tarea IS NOT NULL
+            SELECT CONVERT(tarea USING utf8mb4) COLLATE utf8mb4_unicode_ci AS tarea
+                FROM copias WHERE equipo_id=? AND estado='ERROR'{$filtroVm} AND tarea IS NOT NULL
             UNION ALL
-            SELECT tarea FROM correo_copias WHERE equipo_id=? AND estado='ERROR'{$filtroVm} AND tarea IS NOT NULL
+            SELECT CONVERT(tarea USING utf8mb4) COLLATE utf8mb4_unicode_ci AS tarea
+                FROM correo_copias WHERE equipo_id=? AND estado='ERROR'{$filtroVm} AND tarea IS NOT NULL
         ) t");
         $qTareas->execute(array_merge([$equipoId], $paramsVm, [$equipoId], $paramsVm));
         foreach ($qTareas->fetchAll(PDO::FETCH_COLUMN) as $tExistente) {
@@ -502,7 +504,7 @@ function correo_resolver_errores_equipo(int $equipoId, ?PDO $pdo = null, ?string
         $pdo->prepare('UPDATE equipos SET error_reviewed_at=NULL,error_reviewed_by=NULL,error_review_desc=NULL WHERE id=?')
             ->execute([$equipoId]);
     }
-    $cacheKey = hash('sha256', 'copias_sin_recibir:v5');
+    $cacheKey = hash('sha256', 'copias_sin_recibir:v6');
     $pdo->prepare('DELETE FROM panel_cache WHERE cache_key=?')->execute([$cacheKey]);
     return $deleted;
 }
