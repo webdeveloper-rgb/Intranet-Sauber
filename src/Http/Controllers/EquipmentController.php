@@ -62,6 +62,24 @@ final class EquipmentController
             }
         }
 
+        if ($action === 'copias_importar_pendientes') {
+            exigir_admin($user);
+            $equipoId = filter_var($input['equipo_id'] ?? null, FILTER_VALIDATE_INT);
+            if ($equipoId === false || $equipoId < 1) fail('Equipo no válido.');
+            try {
+                $st = db()->prepare('SELECT cliente_id FROM equipos WHERE id = ?');
+                $st->execute([$equipoId]);
+                $clienteId = $st->fetchColumn();
+                $clienteId = $clienteId !== false ? (int) $clienteId : null;
+                $importadas = correo_importar_equipo($equipoId, $clienteId);
+                out(['ok' => true, 'importadas' => $importadas]);
+            } catch (ApiError $ex) {
+                fail($ex->getMessage());
+            } catch (Throwable $ex) {
+                fail($ex->getMessage());
+            }
+        }
+
         if ($action === 'equipo_vigilar') {
             exigir_admin($user);
             try {

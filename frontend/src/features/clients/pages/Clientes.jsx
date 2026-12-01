@@ -60,6 +60,8 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
   const [desasignandoMasivo, setDesasignandoMasivo] = useState(false);
   const [historial, setHistorial] = useState([]);
   const [vistaHistorial, setVistaHistorial] = useState('lista');
+  const [copiasPendientes, setCopiasPendientes] = useState([]);
+  const [cargandoPendientes, setCargandoPendientes] = useState(false);
   const [maquinasVirtuales, setMaquinasVirtuales] = useState([]);
   const [maquinaVirtualSeleccionada, setMaquinaVirtualSeleccionada] = useState(null);
   const [historialFallo, setHistorialFallo] = useState('');
@@ -152,6 +154,23 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     const timer = setInterval(() => cargar(true), 60000);
     return () => clearInterval(timer);
   }, [cargar]);
+
+  const cargarPendientes = useCallback(async () => {
+    if (!admin) return;
+    setCargandoPendientes(true);
+    try {
+      const r = await api('copias_staging_equipos');
+      setCopiasPendientes(r.equipos || []);
+    } catch (e) {
+      // Silencioso
+    } finally {
+      setCargandoPendientes(false);
+    }
+  }, [admin]);
+
+  useEffect(() => {
+    if (admin) cargarPendientes();
+  }, [admin, refreshSignal, cargarPendientes]);
 
   useEffect(() => {
     if (refreshSignal > 0) {
@@ -367,6 +386,19 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     setFallo('');
     try { await api('equipo_vigilar', { id: equipo.id, vigilar: valor }); await cargar(true); }
     catch (e) { setFallo(e.message); }
+    finally { setGuardando(null); }
+  };
+
+  const importarPendientes = async (equipoId) => {
+    setGuardando(equipoId);
+    setFallo('');
+    setMensaje('');
+    try {
+      const r = await api('copias_importar_pendientes', { equipo_id: equipoId });
+      setMensaje(`${r.importadas} copia${r.importadas === 1 ? '' : 's'} importada${r.importadas === 1 ? '' : 's'}.`);
+      await cargar(true);
+      await cargarPendientes();
+    } catch (e) { setFallo(e.message); }
     finally { setGuardando(null); }
   };
 
@@ -713,6 +745,21 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
               onAbrir={(ruta) => { onNavigate(ruta); setBusqueda(''); }} /> : <div className="mapeo-vacio">{cargando ? 'Cargando clientes y equipos…' : fallo ? 'No se pudieron cargar los clientes y equipos.' : filtrosActivosClientes.length ? 'Ningún cliente coincide con los filtros seleccionados.' : 'No hay clientes ni equipos para mostrar.'}</div>}
             <Paginacion total={clientesFiltrados.length} pagina={paginaClientes.page} paginas={paginaClientes.pageCount}
               porPagina={paginaClientes.pageSize} onCambiar={paginaClientes.setPage} etiqueta="clientes" />
+            {admin && copiasPendientes.length > 0 && (
+              <details className="copias-pendientes-importar" open>
+                <summary>Copias pendientes de importar ({copiasPendientes.reduce((a, e) => a + e.pendientes, 0)})</summary>
+                <div className="copias-pendientes-lista">
+                  {copiasPendientes.map((eq) => (
+                    <div key={eq.id} className="copias-pendiente-fila">
+                      <span><strong>{eq.nombre}</strong> · {eq.cliente || 'Sin asignar'} · {eq.pendientes} copia{eq.pendientes === 1 ? '' : 's'}</span>
+                      <button className="btn sec" disabled={guardando === eq.id} onClick={() => importarPendientes(eq.id)}>
+                        {guardando === eq.id ? 'Importando…' : 'Importar'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            )}
           </>}
 
           {clienteActual && !equipoActual && <>

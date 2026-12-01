@@ -127,6 +127,34 @@ final class ReadController
             ]);
         }
 
+        if ($action === 'copias_sin_vincular') {
+            $pdo = db();
+            $rows = $pdo->query("SELECT id, nombre_recibido, fecha, estado, severidad, desc_error, codigo,
+                maquina_virtual, tarea, software, sugerido, cliente_sugerido
+                FROM correo_copias
+                WHERE equipo_id IS NULL AND importada = 0
+                ORDER BY fecha DESC, id DESC LIMIT 200")->fetchAll();
+            out(['copias' => $rows]);
+        }
+
+        if ($action === 'copias_staging_equipos') {
+            $pdo = db();
+            $rows = $pdo->query("SELECT e.id, e.nombre, e.software, e.cliente_id, c.nombre AS cliente,
+                (SELECT COUNT(*) FROM correo_copias cc WHERE cc.equipo_id = e.id AND cc.importada = 0) AS pendientes,
+                e.sugerido
+                FROM equipos e
+                LEFT JOIN clientes c ON c.id = e.cliente_id
+                WHERE EXISTS (SELECT 1 FROM correo_copias cc WHERE cc.equipo_id = e.id AND cc.importada = 0)
+                ORDER BY pendientes DESC, e.nombre")->fetchAll();
+            foreach ($rows as &$r) {
+                $r['id'] = (int) $r['id'];
+                $r['cliente_id'] = $r['cliente_id'] !== null ? (int) $r['cliente_id'] : null;
+                $r['pendientes'] = (int) $r['pendientes'];
+            }
+            unset($r);
+            out(['equipos' => $rows]);
+        }
+
         if ($action === 'novedades') {
             $r = db()->query('SELECT COALESCE(MAX(id), 0) AS m FROM copias')->fetch();
             $staging = (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM correo_copias')->fetchColumn();

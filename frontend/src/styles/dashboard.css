@@ -93,6 +93,10 @@
 .historial-vista-toggle { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); margin-bottom: 10px; }
 .historial-vista-toggle button { border: 0; background: transparent; color: var(--mut); padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
 .historial-vista-toggle button.activo { background: var(--card); color: var(--tx); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.copias-pendientes-importar { margin-top: 16px; border: 1px solid var(--bd); border-radius: 8px; background: var(--card); padding: 12px 16px; }
+.copias-pendientes-importar summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.copias-pendientes-lista { display: grid; gap: 8px; margin-top: 10px; }
+.copias-pendiente-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--bd); border-radius: 6px; background: var(--bg); font-size: 12px; }
 tr.resuelto { opacity: .55; }
 tr.resuelto .c-desc { color: var(--mut); text-decoration: line-through; }
 .tooltip-wrap { position: relative; display: inline-block; max-width: 100%; }

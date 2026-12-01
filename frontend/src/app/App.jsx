@@ -78,6 +78,15 @@ export default function App() {
   const [filtro, setFiltro] = useState('todos');
   const [f, setF] = useReducer((s, p) => ({ ...s, ...p }), undefined, filtrosIniciales);
   const vista = ruta.vista;
+  // Sincroniza el filtro de copias con el parámetro de la URL (?filtro=...).
+  useEffect(() => {
+    if (vista !== 'copias') return;
+    const params = new URLSearchParams(window.location.search);
+    const f = params.get('filtro');
+    if (f && ['todos', 'pend', 'crit', 'grave', 'leve', 'sin', 'rep', 'warning', 'running', 'inc', 'ok', 'notas', 'atr'].includes(f)) {
+      setFiltro(f);
+    }
+  }, [vista, ruta]);
   const copias = useCopias(f.desde, f.hasta, vista === 'copias' || vista === 'por-clasificar');
   const [copiaSeleccionada, setCopiaSeleccionada] = useState(null);
   const [cuentaAbierta, setCuentaAbierta] = useState(false);
@@ -290,7 +299,7 @@ export default function App() {
                 <button className="btn sec" onClick={() => copias.cargar()}>Reintentar</button>
               </div>
             )}
-            <Kpis n={n} total={data.length - n.sc} />
+            <Kpis n={n} total={data.length - n.sc} onNavigate={navegar} />
             <Filtros filtro={filtro} setFiltro={setFiltro} n={n} f={f} setF={setF} resultados={rows.length} total={data.length} softwares={softwaresCopia} />
             {copias.truncado && <div className="estado-alertas" role="status">Este intervalo contiene más de 3.000 copias; se muestran las 3.000 más recientes. Reduce el rango de fechas para ver el resto.</div>}
             <Tabla sinCopia={filtro === 'sin'} rows={paginaCopias.items} cargando={copias.cargando} error={copias.fallo}
