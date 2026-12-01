@@ -17,7 +17,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
   const [softwareFiltro, setSoftwareFiltro] = useState('todos');
   const [incidenciaFiltro, setIncidenciaFiltro] = useState('todos');
   const [orden, setOrden] = useState('incidencias');
-  const etiquetasIncidencia = { copias: 'Errores de copias', eventos: 'Errores/eventos', ambos: 'Copias y eventos', 'en-curso': 'Copias en curso' };
+  const etiquetasIncidencia = { copias: 'Errores de copias', eventos: 'Errores/eventos', ambos: 'Copias y eventos' };
 
   useEffect(() => {
     let activo = true;
@@ -87,7 +87,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
       if (incidenciaFiltro === 'copias' && !copias) return false;
       if (incidenciaFiltro === 'eventos' && !eventos) return false;
       if (incidenciaFiltro === 'ambos' && (!copias || !eventos)) return false;
-      if (incidenciaFiltro === 'en-curso' && !enCurso) return false;
+
       if (clienteFiltro === 'sin-asignar' && item.cliente_id) return false;
       if (clienteFiltro !== 'todos' && clienteFiltro !== 'sin-asignar'
         && String(item.cliente_id) !== clienteFiltro) return false;
@@ -138,7 +138,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
     <div className="inicio-resumen" aria-label="Métricas de incidencias">
       <article className="inicio-metrica"><span>Equipos con errores</span><strong>{equiposConErrores}</strong></article>
       <article className="inicio-metrica error"><span>Errores de copias</span><strong>{totalCopias}</strong></article>
-      <article className="inicio-metrica running"><span>Copias en curso · {equiposConCopiaEnCurso} equipos</span><strong>{totalCopiasEnCurso}</strong></article>
+
       <article className="inicio-metrica critical"><span>Errores y eventos críticos</span><strong>{totalEventos}</strong></article>
       <article className="inicio-metrica"><span>Clientes afectados</span><strong>{clientesAfectados}</strong></article>
       <article className="inicio-metrica"><span>Equipos sin asignar</span><strong>{sinAsignar}</strong></article>
@@ -149,7 +149,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
       fields={[
         { id: 'inicio-incidencia', label: 'Incidencia', type: 'select', value: incidenciaFiltro,
           onChange: (event) => setIncidenciaFiltro(event.target.value),
-          options: [['todos', 'Todas'], ['copias', 'Errores de copias'], ['eventos', 'Errores/eventos'], ['ambos', 'Copias y eventos'], ['en-curso', 'Copias en curso']] },
+          options: [['todos', 'Todas'], ['copias', 'Errores de copias'], ['eventos', 'Errores/eventos'], ['ambos', 'Copias y eventos']] },
         { id: 'inicio-cliente', label: 'Cliente', type: 'select', value: clienteFiltro,
           onChange: (event) => setClienteFiltro(event.target.value),
           options: [['todos', 'Todos los clientes'], ['sin-asignar', 'Sin asignar'], ...clientes.map((cliente) => [cliente.id, cliente.nombre])] },
@@ -158,7 +158,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
           options: [['todos', 'Todos los programas'], ...softwares.map((software) => [software, software])] },
         { id: 'inicio-orden', label: 'Ordenar por', type: 'select', value: orden,
           onChange: (event) => setOrden(event.target.value),
-          options: [['incidencias', 'Más incidencias'], ['copias', 'Más errores de copias'], ['eventos', 'Más errores/eventos'], ['en-curso', 'Más copias en curso'], ['nombre', 'Nombre del equipo']] },
+          options: [['incidencias', 'Más incidencias'], ['copias', 'Más errores de copias'], ['eventos', 'Más errores/eventos'], ['nombre', 'Nombre del equipo']] },
       ]}
       count={`${equiposFiltrados.length} de ${equipos.length} equipos`}
       activeFilters={filtrosActivos} onRemoveFilter={quitarFiltro} onClear={limpiarFiltros} />
@@ -183,7 +183,7 @@ export default function Inicio({ equipoId = null, sesion, refreshSignal = 0, onN
         <div className="inicio-equipo-conteos">
           <span className={tieneCopias ? 'badge error' : 'badge'}>Copias: {item.errores_pendientes}</span>
           <span className={tieneEventos ? 'badge critical' : 'badge'}>Eventos: {item.total_errores_evento}</span>
-          {tieneCurso && <span className="badge running">En curso: {item.copias_en_curso}{productosEnCurso.length ? ` · ${productosEnCurso.join(', ')}` : ''}</span>}
+          
         </div>
         {ultimoEvento ? <p className="inicio-ultimo-error">Último evento: {ultimoEvento}</p>
           : <span className="inicio-ultimo-error-placeholder" aria-hidden="true" />}

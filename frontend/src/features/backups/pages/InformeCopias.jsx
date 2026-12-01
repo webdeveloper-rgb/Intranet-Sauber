@@ -144,14 +144,14 @@ export default function InformeCopias({ onNavigate }) {
         { id: 'informe-estado', label: 'Resultado', type: 'select', value: estado,
           onChange: (event) => setEstado(event.target.value),
           options: [['all', 'Todos'], ['OK', 'Correcta'], ['ERROR', 'Error confirmado'],
-            ['WARNING', 'Advertencia'], ['RUNNING', 'En curso'], ['REVISION', 'Errores pendientes de clasificación']] },
+            ['WARNING', 'Advertencia'], ['REVISION', 'Errores pendientes de clasificación']] },
       ]}
       actions={<button className="btn sec" type="submit">Aplicar filtros</button>}
       count={`${total.toLocaleString('es-ES')} registros`} onSubmit={aplicar}
       activeFilters={filtrosActivos} onRemoveFilter={quitarFiltro} onClear={limpiarFiltros} />
     <div className="informe-resumen" aria-live="polite">
       <span>Correctas <strong>{resumen.OK || 0}</strong></span><span>Errores confirmados <strong>{resumen.ERROR || 0}</strong></span>
-      <span>Advertencias <strong>{resumen.WARNING || 0}</strong></span><span>En curso <strong>{resumen.RUNNING || 0}</strong></span>
+      <span>Advertencias <strong>{resumen.WARNING || 0}</strong></span>
       <span>Pendientes clasificación <strong>{resumen.REVISION || 0}</strong></span>
     </div>
     {error && <div className="errbox" role="alert">{error} <button className="btn sec" type="button" onClick={() => cargar(pagina)}>Reintentar</button></div>}

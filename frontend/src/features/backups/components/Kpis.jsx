@@ -8,7 +8,6 @@ export default function Kpis({ n, total, onNavigate }) {
     ['er critico', n.crit, 'Críticos', 'crit'],
     ['er grave', n.grave, 'Graves', 'grave'],
     ['wa', n.wa, 'Advertencias', 'warning'],
-    ['run', n.run, 'En curso', 'running'],
     ['inc', n.inc, 'Pendientes clasificación', 'inc'],
     ['ok', n.o, 'Correctas', 'ok'],
     ['', total, 'Total', 'todos'],

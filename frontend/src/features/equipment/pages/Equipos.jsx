@@ -11,12 +11,12 @@ import EmptyState from '../../../shared/components/EmptyState.jsx';
 import Skeleton from '../../../shared/components/Skeleton.jsx';
 
 const ESTADOS = [['', 'Todos los estados'], ['incidencias', 'Con incidencias'], ['copias', 'Con fallos de copia'],
-  ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h'], ['sin-asignar', 'Sin asignar'], ['en-curso', 'Copias en curso']];
+  ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h'], ['sin-asignar', 'Sin asignar']];
 const TIPOS = [['', 'Todos los tipos'], ['servidor', 'Servidores'], ['usuario', 'Equipos de usuario'], ['programa', 'Programas']];
 const AGENTES = [['', 'Cualquier cobertura'], ['con', 'Con agente'], ['sin', 'Sin agente']];
 const COPIAS = [['', 'Cualquier cobertura'], ['con', 'Con copias recibidas'], ['sin', 'Sin copias recibidas']];
 const ORDENES = [['', 'Prioridad de atención'], ['nombre', 'Nombre de equipo'], ['cliente', 'Cliente'], ['informe', 'Último informe del agente']];
-const requiereResumen = (estado) => ['incidencias', 'sin-copia', 'sin-informe', 'en-curso'].includes(estado);
+const requiereResumen = (estado) => ['incidencias', 'sin-copia', 'sin-informe'].includes(estado);
 const incidencia = (e) => Number(e.errores_pendientes) > 0 || Number(e.total_errores_evento) > 0 || e.sin_copia || e.sin_informe;
 const prioridad = (e) => e.critico ? 4 : e.tipo === 'servidor' && (Number(e.errores_pendientes) > 0 || e.sin_copia) ? 3 : incidencia(e) ? 2 : Number(e.copias_en_curso) > 0 ? 1 : 0;
 const validar = (valor, opciones) => opciones.some(([key]) => key === valor) ? valor : '';
@@ -86,7 +86,7 @@ export default function Equipos({ filtros = {}, refreshSignal = 0, onNavigate })
     if (estado === 'sin-copia' && !e.sin_copia) return false;
     if (estado === 'sin-informe' && !e.sin_informe) return false;
     if (estado === 'sin-asignar' && e.cliente_id) return false;
-    if (estado === 'en-curso' && !Number(e.copias_en_curso)) return false;
+
     return true;
   }).sort((a, b) => {
     if (orden === 'cliente') return (a.cliente || '').localeCompare(b.cliente || '', 'es') || a.nombre.localeCompare(b.nombre, 'es');
@@ -156,7 +156,7 @@ export default function Equipos({ filtros = {}, refreshSignal = 0, onNavigate })
           }}><td><a href={rutaHref(path)} onClick={(event) => abrir(event, path)}>{e.nombre}</a>
           <small>{e.tipo === 'servidor' ? 'Servidor' : e.tipo === 'usuario' ? 'Equipo de usuario' : e.tipo === 'programa' ? 'Programa' : 'Sin tipo'}</small></td>
           <td>{e.cliente_id ? <a href={rutaHref(`/clientes/${e.cliente_id}`)} onClick={(event) => abrir(event, `/clientes/${e.cliente_id}`)}>{e.cliente || 'Ver cliente'}</a> : <span className="equipos-muted">Sin asignar</span>}</td>
-          <td><span className={Number(e.errores_pendientes) || e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : Number(e.errores_pendientes) ? `${e.errores_pendientes} ${Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia` : !e.tiene_copias ? 'Sin copias recibidas' : Number(e.copias_en_curso) ? 'Copia en curso' : 'Sin fallos de copia registrados'}</span>
+          <td><span className={Number(e.errores_pendientes) || e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : Number(e.errores_pendientes) ? `${e.errores_pendientes} ${Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia` : !e.tiene_copias ? 'Sin copias recibidas' : 'Sin fallos de copia registrados'}</span>
             <small>{e.ultima_copia ? `Última: ${e.ultima_copia}` : e.tiene_copias ? 'Fecha no disponible' : '—'}{e.software ? ` · ${e.software}` : ''}</small></td>
           <td><span className={e.sin_informe ? 'equipos-warning' : ''}>{!e.tiene_monitor ? 'Sin agente' : e.sin_informe ? 'Sin informar >24 h' : e.monitor_last_seen || 'Sin fecha de informe'}</span>
             {e.sin_informe && <small>{e.monitor_last_seen}</small>}</td>

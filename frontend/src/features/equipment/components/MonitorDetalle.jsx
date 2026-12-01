@@ -189,14 +189,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
           </details>
           : <span className="monitor-agent-sin-errores">Sin errores de lectura reportados</span>}
     </section>
-    {copiasEnCurso.length > 0 && <section className="monitor-backup-running" aria-label="Copias de seguridad en curso" role="status">
-      <div className="monitor-backup-running-heading"><span className="monitor-backup-running-dot" aria-hidden="true" />
-        <div><strong>Copia de seguridad en curso</strong><span>Estado actualizado automáticamente</span></div></div>
-      <ul>{copiasEnCurso.map((actividad, indice) => <li key={`${actividad.product}-${actividad.started_at}-${indice}`}>
-        <strong>{actividad.product}</strong>
-        <span>{Number(actividad.active_operations) > 1 ? `${actividad.active_operations} operaciones · ` : ''}Iniciada {fecha(actividad.started_at) || 'recientemente'}</span>
-      </li>)}</ul>
-    </section>}
+
     {alerts.length > 0 && <div className={`monitor-alertas ${alerts.some((alert) => alert.severidad === 'critical') ? 'critica' : 'aviso'}`}
       role={alerts.some((alert) => alert.severidad === 'critical') ? 'alert' : 'status'}>
       <h4>Alertas activas ({alerts.length})</h4>

@@ -7,11 +7,11 @@ import Paginacion from '../../../shared/ui/Paginacion';
 import { usePagination } from '../../../shared/hooks/usePagination';
 import Icon from '../../../shared/ui/Icon';
 
-const ESTADOS = [['OK', 'Correctas', 'ok'], ['ERROR', 'Fallidas', 'error'], ['WARNING', 'Advertencias', 'warning'], ['RUNNING', 'En curso', 'running'], ['REVISION', 'Errores pendientes de clasificación', 'pending']];
+const ESTADOS = [['OK', 'Correctas', 'ok'], ['ERROR', 'Fallidas', 'error'], ['WARNING', 'Advertencias', 'warning'], ['REVISION', 'Errores pendientes de clasificación', 'pending']];
 const conError = (e) => Number(e.errores_pendientes) > 0 || Number(e.total_errores_evento) > 0 || e.sin_copia || e.sin_informe;
 const prioridad = (e) => e.critico ? 3 : ((e.tipo === 'servidor' && (Number(e.errores_pendientes) > 0 || e.sin_copia)) ? 2 : conError(e) ? 1 : 0);
 const destino = (e) => `/clientes/${e.cliente_id || 'sin-asignar'}/equipos/${e.id}`;
-const FILTROS = [['todos', 'Toda la actividad'], ['incidencias', 'Con incidencias'], ['copias', 'Fallos de copia'], ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h'], ['en-curso', 'Copias en curso']];
+const FILTROS = [['todos', 'Toda la actividad'], ['incidencias', 'Con incidencias'], ['copias', 'Fallos de copia'], ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h']];
 
 export default function Resumen({ refreshSignal, onNavigate }) {
   const [datos, setDatos] = useState(null);
@@ -55,7 +55,6 @@ export default function Resumen({ refreshSignal, onNavigate }) {
     if (filtro === 'copias' && !Number(e.errores_pendientes)) return false;
     if (filtro === 'sin-copia' && !e.sin_copia) return false;
     if (filtro === 'sin-informe' && !e.sin_informe) return false;
-    if (filtro === 'en-curso' && !Number(e.copias_en_curso)) return false;
     return norm([e.nombre, e.cliente, e.software].filter(Boolean).join(' ')).includes(norm(busqueda.trim()));
   }).sort((a, b) => prioridad(b) - prioridad(a)
     || (Number(b.errores_pendientes) + Number(b.total_errores_evento)) - (Number(a.errores_pendientes) + Number(a.total_errores_evento))
@@ -91,7 +90,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
         <span>{titulo}<Icon name="arrow" size={14} /></span><strong>{valor(numero)}</strong><small>{nota}</small>
       </button>)}
     </div>
-    <div className="dashboard-context"><span><strong>{valor(resumen?.total_equipos)}</strong> equipos registrados</span><span><strong>{valor(resumen?.agentes)}</strong> con agente de monitorización</span><span><strong>{valor(equipos.reduce((n, e) => n + Number(e.copias_en_curso), 0))}</strong> copias en curso</span></div>
+    <div className="dashboard-context"><span><strong>{valor(resumen?.total_equipos)}</strong> equipos registrados</span><span><strong>{valor(resumen?.agentes)}</strong> con agente de monitorización</span></div>
     <div className="dashboard-overview">
       <section className="dashboard-panel" aria-labelledby="copias-resumen-titulo">
         <div className="dashboard-panel-heading"><div><span className="eyebrow">Actividad reciente</span><h2 id="copias-resumen-titulo">Copias · últimas 24 horas</h2></div><a href={rutaHref('/copias')} onClick={(e) => navegar(e, '/copias')}>Ver historial ↗</a></div>
@@ -128,7 +127,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
           </div></td><td><div className="queue-badges">
             {Number(e.errores_pendientes) > 0 && <span className="queue-badge error">{e.errores_pendientes} {Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} registrados</span>}
             {e.sin_copia && <span className="queue-badge warning">Error crítico: copia no recibida</span>}
-            {Number(e.copias_en_curso) > 0 && <span className="queue-badge running">{e.copias_en_curso} en curso</span>}
+
             {!Number(e.errores_pendientes) && !e.sin_copia && !Number(e.copias_en_curso) && <span className="equipos-muted">Sin errores de copias</span>}
           </div></td><td className="queue-event">{e.errores_evento?.[0]?.titulo || '—'}</td><td><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Revisar ${e.nombre}`}>Revisar ↗</a></td></tr>)}
       </tbody></table></div>

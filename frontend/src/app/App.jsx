@@ -83,7 +83,7 @@ export default function App() {
     if (vista !== 'copias') return;
     const params = new URLSearchParams(window.location.search);
     const f = params.get('filtro');
-    if (f && ['todos', 'pend', 'crit', 'grave', 'leve', 'sin', 'rep', 'warning', 'running', 'inc', 'ok', 'notas', 'atr'].includes(f)) {
+    if (f && ['todos', 'pend', 'crit', 'grave', 'leve', 'sin', 'rep', 'warning', 'inc', 'ok', 'notas', 'atr'].includes(f)) {
       setFiltro(f);
     }
   }, [vista, ruta]);
