@@ -27,7 +27,7 @@ final class IngestaConflicto extends RuntimeException
  */
 function ingesta_expandir_maquinas(array $items): array
 {
-    $texto = static fn($v): string => is_scalar($v) ? mb_strtolower(trim((string) $v)) : '';
+    $texto = static fn($v): string => is_scalar($v) ? strtolower(trim((string) $v)) : '';
     $expandidos = [];
     foreach ($items as $item) {
         $maquinas = is_array($item) ? ($item['maquinas'] ?? null) : null;
@@ -156,7 +156,7 @@ function ingesta_normalizar_clave_equipo(string $nombre): string
 /** Normaliza un nombre de empresa eliminando tildes y formas jurídicas comunes. */
 function ingesta_normalizar_cliente(string $nombre): string
 {
-    $ascii = strtr(mb_strtolower(trim($nombre), 'UTF-8'), [
+    $ascii = strtr(function_exists('mb_strtolower') ? mb_strtolower(trim($nombre), 'UTF-8') : strtolower(trim($nombre)), [
         'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
     ]);
     $sinForma = preg_replace('/\b(?:s\.?\s*l\.?\s*u\.?|s\.?\s*l\.?|s\.?\s*a\.?|s\.?\s*c\.?|coop(?:erativa)?)\b/iu', ' ', $ascii);
@@ -191,7 +191,7 @@ function ingesta_buscar_cliente_unico(PDO $pdo, ?string $sugerido): ?int
         }
         if ($normCli === $normSug) {
             $coincidenciasExactasNorm[] = (int) $fila['id'];
-        } elseif (mb_strlen($normSug, 'UTF-8') >= 4 && preg_match('/(?:^|\s)' . preg_quote($normSug, '/') . '(?:\s|$)/', $normCli)) {
+        } elseif ((function_exists('mb_strlen') ? mb_strlen($normSug, 'UTF-8') : strlen($normSug)) >= 4 && preg_match('/(?:^|\s)' . preg_quote($normSug, '/') . '(?:\s|$)/', $normCli)) {
             $coincidenciasPalabra[] = (int) $fila['id'];
         }
     }
@@ -276,7 +276,19 @@ function ingesta_severidad(string $estado, ?string $desc, ?string $codigo, $valo
     if ($estado !== 'ERROR') {
         return 'normal';
     }
-    $raw = is_scalar($valor) ? mb_strtolower(trim((string) $valor), 'UTF-8') : '';
+    $raw = is_scalar($valor)
+        ? (function_exists('mb_strtolower') ? mb_strtolower(trim((string) $valor), 'UTF-8') : strtolower(trim((string) $valor)))
+        : '';
+    $texto = function_exists('mb_strtolower')
+        ? mb_strtolower(trim((string) $codigo . ' ' . (string) $desc), 'UTF-8')
+        : strtolower(trim((string) $codigo . ' ' . (string) $desc));
+
+    foreach (['sin_copia', 'critico', 'crítico', 'critical', 'corrupt', 'corrupción', 'ransomware', 'cifrado'] as $needle) {
+        if (str_contains($texto, $needle)) {
+            return 'critico';
+        }
+    }
+
     $map = [
         'leve' => 'leve', 'low' => 'leve', 'menor' => 'leve',
         'normal' => 'normal', 'medio' => 'normal', 'media' => 'normal',
@@ -285,12 +297,6 @@ function ingesta_severidad(string $estado, ?string $desc, ?string $codigo, $valo
     ];
     if (isset($map[$raw])) {
         return $map[$raw];
-    }
-    $texto = mb_strtolower(trim((string) $codigo . ' ' . (string) $desc), 'UTF-8');
-    foreach (['sin_copia', 'critico', 'crítico', 'critical', 'corrupt', 'corrupción', 'ransomware', 'cifrado'] as $needle) {
-        if (str_contains($texto, $needle)) {
-            return 'critico';
-        }
     }
     foreach (['not enough space', 'falta de espacio', 'sin espacio', 'disco lleno', 'space',
         'destino', 'destination', 'conectar', 'connect', 'servidor remoto',
@@ -607,7 +613,8 @@ function ingesta_guardar(PDO $pdo, array $d): array
             JOIN clientes c ON c.id=e.cliente_id
             WHERE e.nombre=? AND LOWER(c.nombre)=LOWER(?) LIMIT 3 FOR UPDATE');
         $receivedName = preg_replace('/\s+/u', ' ', trim((string) $d['nombre']));
-        if (preg_match_all('/[-_\s]+/u', $receivedName, $separators, PREG_OFFSET_CAPTURE)) {
+        $receivedName = is_string($receivedName) ? $receivedName : '';
+        if ($receivedName !== '' && preg_match_all('/[-_\s]+/u', $receivedName, $separators, PREG_OFFSET_CAPTURE) !== false) {
             foreach ($separators[0] as [$separator, $offset]) {
                 $baseName = trim(substr($receivedName, 0, $offset), " \t\n\r\0\x0B_-");
                 $customerName = trim(substr($receivedName, $offset + strlen($separator)));
