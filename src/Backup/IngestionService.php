@@ -261,13 +261,14 @@ function ingesta_texto($v, int $max, bool $obligatorio = false, string $campo = 
     }
     if (!is_scalar($v))
         throw new InvalidArgumentException("'$campo' debe ser texto");
-    $t = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', mb_scrub((string) $v)));
+    $limpio = (string) $v;
+    $t = trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $limpio));
     if ($t === '') {
         if ($obligatorio)
             throw new InvalidArgumentException("Falta '$campo'");
         return null;
     }
-    return mb_substr($t, 0, $max);
+    return function_exists('mb_substr') ? mb_substr($t, 0, $max) : substr($t, 0, $max);
 }
 
 function ingesta_severidad(string $estado, ?string $desc, ?string $codigo, $valor = null): string
@@ -309,14 +310,34 @@ function ingesta_parsear_asunto(string $asunto): array
 {
     // El asunto suele ser mas estable que la IA para identificar software y nombre del equipo.
     $r = ['software' => null, 'nombre' => null, 'sugerido' => null];
+
+    // Formatos preparados para los avisos:
+    // "EMPRESA - NOMBRE EQUIPO (...)".
+    $inicioDetalle = strcspn($asunto, '([');
+    $cabecera = trim(substr($asunto, 0, $inicioDetalle));
+    if (preg_match('/Acronis|Veeam|Micro\s*Focus/i', $asunto)
+        && $cabecera !== ''
+        && preg_match('/^(.+?)\s+-\s+(.+)$/u', $cabecera, $m)) {
+        $empresaPrefijo = trim($m[1]);
+        $nombrePrefijo = trim($m[2]);
+        if ($nombrePrefijo !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $nombrePrefijo)) {
+            $r['nombre'] = $nombrePrefijo;
+            $r['sugerido'] = $empresaPrefijo;
+        }
+    }
+
     if (preg_match('/Notificaci[oó]n de Acronis True Image de\s+(.+)$/iu', $asunto, $m)) {
         $origen = trim($m[1]);
         $r['software'] = 'Acronis';
+        $origen = trim(preg_replace('/\s*\)\s*$/u', '', $origen));
         // Sin host en el asunto (p. ej. "... de fallo 2026-04-15") no se inventa un equipo.
         if (preg_match('/\b\d{4}-\d{2}-\d{2}\b/', $origen)) {
-            return $r;
+            if ($r['nombre'] === null) {
+                return $r;
+            }
+        } else {
+            $r['nombre'] = $origen;
         }
-        $r['nombre'] = $origen;
         if (($emp = ingesta_clasificar_nombre($origen)['empresa']) !== null) {
             $r['sugerido'] = $emp;
         } elseif (preg_match('/^(.+?)\s+-\s+\S/u', $origen, $c)) {
@@ -324,7 +345,9 @@ function ingesta_parsear_asunto(string $asunto): array
             $r['sugerido'] = trim($c[1]);
         } elseif (preg_match('/^(.*?)[_\s-]*((?:DESKTOP|LAPTOP|PC|WIN)-[A-Z0-9]+)$/iu', $origen, $d)) {
             $prefijo = trim(str_replace('_', ' ', $d[1]));
-            $r['sugerido'] = $prefijo !== '' ? $prefijo : null;
+            if ($prefijo !== '') {
+                $r['sugerido'] = $prefijo;
+            }
         }
     } elseif (preg_match('/^(Copia de seguridad .+?) - (.+) - Iperius Backup$/iu', $asunto, $m)) {
         $r['software'] = 'Iperius';

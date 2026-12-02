@@ -31,6 +31,16 @@ $same('ACME_PC-WS01', $acronis['nombre'], 'equipo Acronis');
 $same('ACME', $acronis['sugerido'], 'cliente sugerido Acronis');
 $same(null, ingesta_parsear_asunto('Notificación de Acronis True Image de fallo 2026-04-15')['nombre'], 'Acronis sin equipo');
 
+$formatoAcronis = ingesta_parsear_asunto('ACME - PC-VENTAS (WARNING - Notificación de Acronis True Image de PC-VENTAS)');
+$same('Acronis', $formatoAcronis['software'], 'asunto Acronis nuevo');
+$same('PC-VENTAS', $formatoAcronis['nombre'], 'equipo Acronis nuevo');
+$same('ACME', $formatoAcronis['sugerido'], 'cliente Acronis nuevo');
+
+$formatoVeeam = ingesta_parsear_asunto('ACME - SRV-SQL01 ([Success] Copia diaria Veeam - 2026-11-30 23:00)');
+$same('Veeam', $formatoVeeam['software'], 'asunto Veeam nuevo');
+$same('SRV-SQL01', $formatoVeeam['nombre'], 'equipo Veeam nuevo');
+$same('ACME', $formatoVeeam['sugerido'], 'cliente Veeam nuevo');
+
 
 $iperius = ingesta_parsear_asunto('Copia de seguridad diaria - ACME_SERVER-SQL01 - Iperius Backup');
 $same('Iperius', $iperius['software'], 'asunto Iperius');
