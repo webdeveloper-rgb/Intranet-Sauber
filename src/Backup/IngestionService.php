@@ -317,6 +317,23 @@ function ingesta_parsear_asunto(string $asunto): array
     // El asunto suele ser mas estable que la IA para identificar software y nombre del equipo.
     $r = ['software' => null, 'nombre' => null, 'sugerido' => null];
 
+    // "[Success] EMPRESA - NOMBRE EQUIPO - FECHA"
+    if (preg_match('/^\s*\[\s*(Success|Warning|Failed|Error|[ÉE]xito|Correct[oa]|Advertencia|Fallo|Fallid[oa])\s*\]\s*(.+)$/iu', $asunto, $m)) {
+        $r['software'] = 'Veeam';
+        $resto = trim($m[2]);
+        $partes = preg_split('/\s+-\s+/u', $resto, -1, PREG_SPLIT_NO_EMPTY);
+        if (is_array($partes) && count($partes) >= 2) {
+            $r['sugerido'] = trim($partes[0]);
+            $posiblesEquipos = array_slice($partes, 1);
+            $posiblesEquipos = array_values(array_filter($posiblesEquipos, static function ($p): bool {
+                return !preg_match('/^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|miércoles|jueves|viernes|sábado|domingo)\b/i', trim($p));
+            }));
+            if ($posiblesEquipos !== []) {
+                $r['nombre'] = trim($posiblesEquipos[0]);
+            }
+        }
+    }
+
     // Formatos preparados para los avisos:
     // "EMPRESA - NOMBRE EQUIPO (...)".
     $inicioDetalle = strcspn($asunto, '([');

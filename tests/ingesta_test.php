@@ -41,6 +41,11 @@ $same('Veeam', $formatoVeeam['software'], 'asunto Veeam nuevo');
 $same('SRV-SQL01', $formatoVeeam['nombre'], 'equipo Veeam nuevo');
 $same('ACME', $formatoVeeam['sugerido'], 'cliente Veeam nuevo');
 
+$veeamEtiquetado = ingesta_parsear_asunto('[Success] FACTIO - PC MARTA - Wednesday, 02 December 2026 09:22:15');
+$same('Veeam', $veeamEtiquetado['software'], 'estado inicial Veeam');
+$same('PC MARTA', $veeamEtiquetado['nombre'], 'equipo Veeam con fecha al final');
+$same('FACTIO', $veeamEtiquetado['sugerido'], 'empresa Veeam con estado inicial');
+
 
 $iperius = ingesta_parsear_asunto('Copia de seguridad diaria - ACME_SERVER-SQL01 - Iperius Backup');
 $same('Iperius', $iperius['software'], 'asunto Iperius');
