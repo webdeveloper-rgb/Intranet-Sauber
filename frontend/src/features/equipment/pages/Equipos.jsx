@@ -24,8 +24,6 @@ const validar = (valor, opciones) => opciones.some(([key]) => key === valor) ? v
 export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal = 0, onNavigate }) {
   const [datos, setDatos] = useState(null);
   const [estados, setEstados] = useState(null);
-  const [seleccionado, setSeleccionado] = useState(null);
-  const [panelAbierto, setPanelAbierto] = useState(false);
   const [error, setError] = useState('');
   const [errorEstados, setErrorEstados] = useState('');
   const [cargando, setCargando] = useState(true);
@@ -122,9 +120,9 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
   };
   const abrirFila = (event, equipo) => {
     if (event.target.closest('a,button,input,select,textarea')) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    setSeleccionado(equipo);
-    setPanelAbierto(true);
+    onNavigate(`/clientes/${equipo.cliente_id || 'sin-asignar'}/equipos/${equipo.id}`);
   };
   const inventario = datos
     ? datos.filter((e) => esServidores ? e.tipo === 'servidor' : e.tipo !== 'servidor')
@@ -167,10 +165,10 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
         return <tr key={e.id} className="equipos-row-link" tabIndex={0} role="button"
           aria-label={`Ver detalle de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
           onKeyDown={(event) => {
+            if (event.target.closest('a,button,input,select,textarea')) return;
             if (event.key === 'Enter' || event.key === ' ') {
               event.preventDefault();
-              setSeleccionado(e);
-              setPanelAbierto(true);
+              onNavigate(path);
             }
           }}><td data-label={esServidores ? 'Servidor' : 'Equipo'}><a href={rutaHref(path)} onClick={(event) => abrir(event, path)}>{e.nombre}</a>
           <small>{e.tipo === 'servidor' ? 'Servidor' : e.tipo === 'usuario' ? 'Equipo de usuario' : e.tipo === 'programa' ? 'Programa' : 'Sin tipo'}</small></td>
@@ -190,24 +188,5 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta={esServidores ? 'servidores' : 'equipos'} />
       <p className="dashboard-queue-note">Las fechas corresponden a los últimos datos recibidos. La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no hay historial, no un fallo confirmado.</p>
     </div>}
-  {panelAbierto && seleccionado && (
-    <div className="drawer-overlay" onClick={() => setPanelAbierto(false)} />
-  )}
-  <aside className={`drawer-panel${panelAbierto && seleccionado ? ' abierto' : ''}`} aria-label="Detalle del equipo">
-    {seleccionado && (
-      <>
-        <button className="drawer-close" type="button" onClick={() => setPanelAbierto(false)} aria-label="Cerrar">✕</button>
-        <h3>{seleccionado.nombre}</h3>
-        <p className="equipos-muted">{seleccionado.cliente || 'Sin asignar'} · {seleccionado.software || 'Sin software'}</p>
-        <dl>
-          <dt>Tipo</dt><dd>{seleccionado.tipo || '—'}</dd>
-          <dt>Copias</dt><dd>{seleccionado.sin_copia ? 'Error crítico sin copia' : Number(seleccionado.errores_pendientes) ? `${seleccionado.errores_pendientes} fallos` : seleccionado.tiene_copias ? 'Sin fallos' : 'Sin copias recibidas'}</dd>
-          <dt>Última copia</dt><dd>{seleccionado.ultima_copia || '—'}</dd>
-          <dt>Agente</dt><dd>{seleccionado.tiene_monitor ? (seleccionado.sin_informe ? 'Sin informar >24 h' : seleccionado.monitor_last_seen || 'Sin fecha') : 'Sin agente'}</dd>
-        </dl>
-        <button className="btn" onClick={() => onNavigate(`/clientes/${seleccionado.cliente_id || 'sin-asignar'}/equipos/${seleccionado.id}`)}>Abrir ficha completa</button>
-      </>
-    )}
-  </aside>
   </section>;
 }

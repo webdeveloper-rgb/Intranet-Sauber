@@ -48,6 +48,12 @@ export default function Resumen({ refreshSignal, onNavigate }) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); onNavigate(path);
   }, [onNavigate]);
+  const abrirFila = (event, equipo) => {
+    if (event.target.closest('a,button,input,select,textarea')) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onNavigate(destino(equipo));
+  };
   const equipos = datos?.equipos || [];
   const resumen = datos?.resumen;
   const filas = useMemo(() => (datos?.equipos || []).filter((e) => {
@@ -61,13 +67,6 @@ export default function Resumen({ refreshSignal, onNavigate }) {
     || a.nombre.localeCompare(b.nombre, 'es')), [datos, busqueda, filtro]);
   const pagina = usePagination(filas, 6, `${filtro}|${busqueda}`);
   const valor = (n) => datos ? Number(n || 0).toLocaleString('es-ES') : '—';
-  const metricas = [
-    ['Equipos con incidencias', equipos.filter(conError).length, 'Estado actual de los equipos', 'incidencias', 'error'],
-    ['Equipos con fallos de copia', equipos.filter((e) => Number(e.errores_pendientes) > 0).length, 'Errores conservados pendientes', 'copias', 'error'],
-    ['Error crítico sin copia', resumen?.sin_copia, 'Sin copia recibida en más de 24 h', 'sin-copia', 'warning'],
-    ['Agentes sin informar', resumen?.sin_informe, 'Último informe hace más de 24 h', 'sin-informe', 'warning'],
-    ['Equipos sin asignar', resumen?.sin_asignar, 'Pendientes de vincular a un cliente', 'asignar', 'neutral'],
-  ];
   const copias = Object.fromEntries((datos?.copias || []).map((c) => [c.estado, Number(c.total)]));
   const totalCopias = Object.values(copias).reduce((a, b) => a + b, 0);
   const ingesta = datos?.integraciones.ingesta;
@@ -84,12 +83,6 @@ export default function Resumen({ refreshSignal, onNavigate }) {
         <button className="btn sec" disabled={cargando} onClick={() => { setCargando(true); setRevision((n) => n + 1); }}><Icon name="refresh" size={15} />{cargando ? 'Actualizando…' : 'Actualizar'}</button></div>} />
     {error && <div className="errbox" role="alert">{error}. {datos ? 'Se mantienen los últimos datos recibidos.' : 'No se pudo cargar el resumen.'} <button className="btn sec" onClick={() => setRevision((n) => n + 1)}>Reintentar</button></div>}
     <div className="dashboard-health" role="group" aria-label="Estado general de equipos, copias e integraciones">
-    <div className="dashboard-metrics" aria-label="Indicadores de todos los equipos">
-      {metricas.map(([titulo, numero, nota, key, tono]) => <button key={key} type="button" className={`dashboard-metric tone-${tono}`}
-        onClick={() => onNavigate(`/equipos?estado=${key === 'asignar' ? 'sin-asignar' : key}`)}>
-        <span>{titulo}<Icon name="arrow" size={14} /></span><strong>{valor(numero)}</strong><small>{nota}</small>
-      </button>)}
-    </div>
     <div className="dashboard-context">
       <a href={rutaHref('/equipos')} onClick={(event) => navegar(event, '/equipos')}>Ver inventario de equipos ↗</a>
       <a href={rutaHref('/servidores')} onClick={(event) => navegar(event, '/servidores')}>Ver inventario de servidores ↗</a>
@@ -122,7 +115,15 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       </div>
       {!filas.length && <div className="empty-state" role="status">{!datos ? cargando ? 'Cargando equipos…' : 'Datos no disponibles' : equipos.length ? 'No hay equipos que coincidan con los filtros.' : 'No hay incidencias ni copias activas en este momento.'}</div>}
       <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table"><thead><tr><th>Prioridad</th><th>Equipo / cliente</th><th>Errores Windows</th><th>Errores copias</th><th>Último evento o alerta</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
-        {pagina.items.map((e) => <tr key={e.id}><td data-label="Prioridad"><span className={`queue-priority level-${prioridad(e)}`}>{['En curso', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span></td>
+        {pagina.items.map((e) => <tr key={e.id} className="dashboard-row-link" tabIndex={0} role="link"
+          aria-label={`Abrir ficha de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
+          onKeyDown={(event) => {
+            if (event.target.closest('a,button,input,select,textarea')) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onNavigate(destino(e));
+            }
+          }}><td data-label="Prioridad"><span className={`queue-priority level-${prioridad(e)}`}>{['En curso', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span></td>
           <td data-label="Equipo / cliente"><a href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))}>{e.nombre}</a><small>{e.cliente || 'Sin asignar'}{e.tipo === 'servidor' ? ' · Servidor' : ''}</small></td>
           <td data-label="Errores Windows"><div className="queue-badges">
             {Number(e.eventos_windows) > 0 && <span className="queue-badge error">{e.eventos_windows} {Number(e.eventos_windows) === 1 ? 'evento' : 'eventos'} de Windows</span>}

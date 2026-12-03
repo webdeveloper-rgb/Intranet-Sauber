@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SEVERIDAD } from '../../../shared/lib/logic';
 
 const TIPOS = [
   ['OK', 'OK'],
@@ -34,7 +35,7 @@ const grupoPayload = (g) => ({
   tarea: g.tarea || '',
 });
 
-function GrupoPorClasificar({ grupo, onClasificar }) {
+function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
   const [estado, setEstado] = useState('ERROR');
   const [severidad, setSeveridad] = useState(grupo.severidad || 'normal');
   const [codigo, setCodigo] = useState(grupo.codigo || '');
@@ -53,6 +54,9 @@ function GrupoPorClasificar({ grupo, onClasificar }) {
   return <article className="clasificacion-item">
     <div className="clasificacion-error">
       <div className="clasificacion-meta">
+        <span className="clasificacion-status">Pendiente de clasificación</span>
+        {grupo.prioridad && <span className="clasificacion-priority">{grupo.prioridad}</span>}
+        {grupo.fecha && <time dateTime={String(grupo.fecha).replace(' ', 'T')}>Último registro: {grupo.fecha}</time>}
         <span>{grupo.total} copia{grupo.total === 1 ? '' : 's'}</span>
         <span>{grupo.equipos.size} equipo{grupo.equipos.size === 1 ? '' : 's'}</span>
         <span>{grupo.software || 'Software no indicado'}</span>
@@ -61,6 +65,10 @@ function GrupoPorClasificar({ grupo, onClasificar }) {
       </div>
       <strong>{grupo.desc_error || grupo.clasificacion_evidencia || 'Error sin descripción'}</strong>
       {grupo.clasificacion_evidencia && grupo.clasificacion_evidencia !== grupo.desc_error && <small>{grupo.clasificacion_evidencia}</small>}
+      {onNavigate && <button className="clasificacion-historial" type="button"
+        onClick={() => onNavigate(grupo.copiaId ? `/copias/${grupo.copiaId}` : '/copias?filtro=inc')}>
+        Ver en historial ↗
+      </button>}
     </div>
     <div className="clasificacion-divider" />
     <div className="clasificacion-controles">
@@ -93,7 +101,7 @@ function GrupoPorClasificar({ grupo, onClasificar }) {
   </article>;
 }
 
-export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar, modo = 'bloque' }) {
+export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar, onNavigate, modo = 'bloque' }) {
   const grupos = useMemo(() => {
     const mapa = new Map();
     (copias || []).filter((c) => c.estado === 'REVISION').forEach((c) => {
@@ -102,11 +110,16 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
       if (actual) {
         actual.total += 1;
         actual.equipos.add(c.equipo);
-        if (String(c.fecha) > String(actual.fecha)) actual.fecha = c.fecha;
+        if (String(c.fecha) > String(actual.fecha)) {
+          actual.fecha = c.fecha;
+          actual.copiaId = c.id;
+        }
         return;
       }
       mapa.set(key, {
         ...grupoPayload(c),
+        prioridad: SEVERIDAD[c.severidad] || '',
+        copiaId: c.id,
         fecha: c.fecha,
         total: 1,
         equipos: new Set([c.equipo]),
@@ -126,7 +139,8 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
     </div>}
     {modo === 'pagina' && <div className="clasificacion-resumen">{grupos.length} grupo{grupos.length === 1 ? '' : 's'} por revisar</div>}
     <div className="clasificacion-lista">
-      {grupos.map((grupo) => <GrupoPorClasificar key={claveGrupo(grupo)} grupo={grupo} onClasificar={onClasificar} />)}
+      {grupos.map((grupo) => <GrupoPorClasificar key={claveGrupo(grupo)} grupo={grupo}
+        onClasificar={onClasificar} onNavigate={onNavigate} />)}
     </div>
   </section>;
 }

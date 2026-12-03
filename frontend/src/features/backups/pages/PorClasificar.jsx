@@ -1,7 +1,7 @@
 import PageHeading from '../../../shared/ui/PageHeading';
 import ClasificacionPendiente from '../components/ClasificacionPendiente';
 
-export default function PorClasificar({ copias, cargando, error, onClasificar, onRecargar }) {
+export default function PorClasificar({ copias, cargando, error, onClasificar, onRecargar, onNavigate }) {
   const pendientes = (copias || []).filter((c) => c.estado === 'REVISION');
   return <section className="por-clasificar-page" aria-labelledby="por-clasificar-titulo" aria-busy={cargando}>
     <PageHeading id="por-clasificar-titulo" eyebrow="Copias" title="Errores pendientes de clasificación"
@@ -14,6 +14,6 @@ export default function PorClasificar({ copias, cargando, error, onClasificar, o
       <strong>No hay errores pendientes de clasificación</strong>
       <span>Cuando llegue un resultado ambiguo aparecera aqui agrupado por tipo de fallo.</span>
     </div>}
-    <ClasificacionPendiente copias={copias} onClasificar={onClasificar} modo="pagina" />
+    <ClasificacionPendiente copias={copias} onClasificar={onClasificar} onNavigate={onNavigate} modo="pagina" />
   </section>;
 }

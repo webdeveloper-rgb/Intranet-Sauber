@@ -6,7 +6,6 @@ import { iniciarSesion, api } from '../shared/api/client';
 import { useCopias } from '../features/backups/hooks/useCopias';
 import { TEST, norm, contadores, repeticiones, claveEquipo, coincideTipo } from '../shared/lib/logic';
 import Header from './layout/Header';
-import Kpis from '../features/backups/components/Kpis';
 import Filtros from '../features/backups/components/Filtros';
 import Tabla from '../features/backups/components/Tabla';
 import Detalle from '../features/backups/components/Detalle';
@@ -291,7 +290,7 @@ export default function App() {
           sesion ? <InformeCopias onNavigate={navegar} /> : estadoSesion
         ) : vista === 'por-clasificar' ? (
           sesion ? <PorClasificar copias={copias.data} cargando={copias.cargando} error={copias.fallo}
-            onClasificar={copias.clasificarRevision} onRecargar={copias.cargar} /> : estadoSesion
+            onClasificar={copias.clasificarRevision} onRecargar={copias.cargar} onNavigate={navegar} /> : estadoSesion
         ) : vista === 'eventos' ? (
           sesion ? <Eventos key={`${vista}-${ruta.equipoId || 'todos'}`} equipoId={ruta.equipoId} /> : estadoSesion
         ) : vista === 'clientes' && sesion ? (
@@ -311,7 +310,6 @@ export default function App() {
                 <button className="btn sec" onClick={() => copias.cargar()}>Reintentar</button>
               </div>
             )}
-            <Kpis n={n} total={data.length - n.sc} onNavigate={navegar} />
             <Filtros filtro={filtro} setFiltro={setFiltro} n={n} f={f} setF={setF} resultados={rows.length} total={data.length} softwares={softwaresCopia} />
             {copias.truncado && <div className="estado-alertas" role="status">Este intervalo contiene más de 3.000 copias; se muestran las 3.000 más recientes. Reduce el rango de fechas para ver el resto.</div>}
             <Tabla sinCopia={filtro === 'sin'} rows={paginaCopias.items} cargando={copias.cargando} error={copias.fallo}

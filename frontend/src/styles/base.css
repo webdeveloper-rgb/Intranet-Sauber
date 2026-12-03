@@ -1002,13 +1002,6 @@ tbody tr.sin-copia {
   gap: 10px;
   margin-top: 0;
 }
-.equipo-panel-detalle .equipo-error-revision {
-  gap: 10px;
-  padding: 13px;
-}
-.equipo-panel-detalle .equipo-error-lista {
-  max-height: 240px;
-}
 .equipo-panel-detalle .historial-equipo {
   padding: 13px 15px;
 }
@@ -2710,50 +2703,6 @@ header {
 .equipo-resumen-grid > div { display: grid; align-content: start; gap: 4px; min-width: 0; }
 .equipo-resumen-grid > div > span { color: var(--mut); font-size: 11px; }
 .equipo-resumen-grid strong { overflow-wrap: anywhere; font-size: 12px; font-weight: 650; }
-.equipo-error-revision {
-  display: grid;
-  gap: 14px;
-  border: 1px solid color-mix(in srgb, var(--wa) 55%, var(--bd));
-  border-radius: 10px;
-  padding: 18px;
-  background: var(--card);
-}
-.equipo-error-revision h3,
-.equipo-error-revision p { margin: 0; }
-.equipo-error-revision h3 { font-size: 15px; }
-.equipo-error-revision-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.equipo-error-revision-heading .eyebrow { margin: 0 0 3px; color: var(--wa); }
-.equipo-revision-ayuda {
-  flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 1px solid var(--bd);
-  border-radius: 50%;
-  background: var(--bg);
-  color: var(--mut);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 20px;
-  cursor: help;
-}
-.equipo-revision-ayuda:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.equipo-error-revision-total { flex: 0 0 auto; padding: 5px 10px; border: 1px solid var(--er); border-radius: 999px; background: var(--erb); color: var(--er); font-size: 13px; }
-.equipo-error-revision-nota { color: var(--ok); }
-.equipo-error-lista { display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
-.equipo-error-item { min-width: 0; padding: 10px 12px; border: 1px solid var(--bd); border-left: 3px solid var(--er); border-radius: 8px; background: var(--bg); }
-.equipo-error-item-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 10px; color: var(--mut); font-size: 12px; }
-.equipo-error-item-meta code { color: var(--er); font: 650 11px/1.4 ui-monospace,Consolas,monospace; }
-.equipo-error-item p { margin-top: 5px; overflow-wrap: anywhere; font-size: 13px; }
-.equipo-error-pendiente { color: var(--wa); }
-.equipo-error-revision form { display: grid; gap: 7px; }
-.equipo-error-revision label { color: var(--mut); font-size: 12px; font-weight: 650; }
-.equipo-error-revision textarea { width: 100%; min-height: 62px; padding: 9px 11px; border: 1px solid var(--bd); border-radius: 8px; background: var(--bg); color: var(--tx); resize: vertical; }
-.equipo-error-revision blockquote { margin: 0; padding: 9px 12px; border-left: 3px solid var(--wa); border-radius: 0 7px 7px 0; background: var(--wab); color: var(--tx); font-size: 13px; }
-.equipo-error-revision-acciones { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.equipo-error-revision-acciones span { color: var(--mut); font-size: 12px; }
-@media (max-width: 560px) { .equipo-error-revision { padding: 13px; } .equipo-error-revision-heading { align-items: flex-start; flex-direction: column; } }
 .equipo-fuentes { display: flex; flex-wrap: wrap; gap: 5px; }
 .equipo-fuente { padding: 3px 7px; border: 1px solid var(--bd); border-radius: 999px; background: var(--card); }
 .equipo-vinculacion-sugerida {
@@ -3759,7 +3708,7 @@ header.app-header {
 }
 .clientes-page > .paginacion:empty { display: none; }
 .cliente-tarjeta, .inicio-equipo, .equipo-navegable, .equipo-card,
-.monitor-panel, .incidencias-seccion, .historial-equipo, .equipo-error-revision {
+.monitor-panel, .incidencias-seccion, .historial-equipo {
   border-radius: var(--r);
   box-shadow: none;
 }
@@ -3819,8 +3768,6 @@ header.app-header {
 .equipo-panel-detalle .mapeo-toolbar { margin-top: 10px; }
 .equipo-panel-detalle .equipo-historial-vista { margin-top: 12px; }
 .equipo-historial-columnas.con-monitor { grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr); }
-.equipo-panel-detalle .equipo-error-revision { border-left: 3px solid var(--er); }
-
 .token-form input, .token-form select, .token-copy-row input,
 .notificaciones-filtros input, .notificaciones-filtros select {
   min-height: 40px;

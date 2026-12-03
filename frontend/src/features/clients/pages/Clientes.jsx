@@ -17,7 +17,6 @@ import Detalle from '../../backups/components/Detalle';
 import MonitorDetalle from '../../equipment/components/MonitorDetalle';
 import FichaEquipo from '../../equipment/components/FichaEquipo';
 import Eventos from '../../events/pages/Eventos';
-import RevisionEquipo from '../../equipment/components/RevisionEquipo';
 import HistorialMaquinaVirtual from '../../equipment/components/HistorialMaquinaVirtual';
 import Paginacion from '../../../shared/ui/Paginacion';
 import SelectorCliente from '../components/SelectorCliente';
@@ -423,19 +422,6 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     setEquipos(actualizar);
   };
 
-  const actualizarRevisionEquipo = (id, revision) => {
-    const actualizar = (lista) => lista.map((item) => item.id === id ? {
-      ...item,
-      errores_pendientes: revision.errores_pendientes,
-      error_reviewed_at: revision.error_reviewed_at,
-      error_reviewed_by: revision.error_reviewed_by,
-      error_review_desc: revision.error_review_desc,
-    } : item);
-    cargaActual.current += 1;
-    equiposActuales.current = actualizar(equiposActuales.current);
-    setEquipos(actualizar);
-  };
-
   const ejecutarAccionCopia = async (action, body) => {
     try {
       const respuesta = await api(action, body);
@@ -492,6 +478,16 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     return grupos;
   }, new Map())].map(([nombre, tareas]) => ({ nombre, tareas }));
 
+  const estadoCopiasCabecera = equipoActual
+    ? Number(equipoActual.errores_pendientes || 0) > 0
+      ? `${equipoActual.errores_pendientes} ${Number(equipoActual.errores_pendientes) === 1 ? 'fallo de copia' : 'fallos de copia'}`
+      : equipoActual.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin copias recibidas'
+    : '';
+  const estadoAgenteCabecera = !equipoActual?.tiene_monitor ? 'Sin agente'
+    : equipoActual.sin_informe ? 'Sin informe >24 h' : cargandoMonitor ? 'Consultando informe…'
+      : falloMonitor ? 'Informe no disponible'
+        : detalleMonitor?.monitor?.timestampUtc ? `Último informe ${fechaLocal(detalleMonitor.monitor.timestampUtc)}`
+          : 'Sin informe';
   const resumenFicha = equipoActual && (<div className="equipo-resumen-grid equipo-resumen-compacto" aria-label="Resumen del equipo">
         <div><span>Cliente</span><strong>{clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar'}</strong></div>
         <div><span>Datos recibidos</span><strong className="equipo-fuentes">
@@ -563,7 +559,6 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     </button>}
   </>;
   const copiasFicha = equipoActual && <div className="ficha-copias">
-    <RevisionEquipo equipo={equipoActual} onSaved={actualizarRevisionEquipo} />
     {!!maquinasVirtualesAgrupadas.length && <section className="historial-equipo" aria-labelledby="titulo-maquinas-virtuales">
       <div className="historial-equipo-heading">
         <h3 id="titulo-maquinas-virtuales">Máquinas virtuales</h3>
@@ -644,7 +639,11 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
         title={equipoActual ? equipoActual.nombre
           : clienteActual ? clienteActual.nombre : 'Clientes'}
         description={equipoActual
-          ? unir(clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar', equipoActual.software, equipoActual.tipo ? TIPOS[equipoActual.tipo] : null)
+          ? <span className="equipo-identidad-meta">
+            <span>{unir(clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar', equipoActual.software, equipoActual.tipo ? TIPOS[equipoActual.tipo] : null)}</span>
+            <span className={`equipo-identidad-status${Number(equipoActual.errores_pendientes || 0) > 0 ? ' has-errors' : equipoActual.tiene_copias ? ' is-ok' : ''}`}>{estadoCopiasCabecera}</span>
+            <span className={`equipo-identidad-status${equipoActual.sin_informe ? ' has-warning' : equipoActual.tiene_monitor && detalleMonitor?.monitor?.timestampUtc ? ' is-ok' : ''}`}>{estadoAgenteCabecera}</span>
+          </span>
           : clienteActual ? `${equiposCliente.length} equipos · ${totalServidores} servidores`
             : 'Clientes, asignaciones y equipos.'}
         actions={equipoActual?.tiene_monitor
