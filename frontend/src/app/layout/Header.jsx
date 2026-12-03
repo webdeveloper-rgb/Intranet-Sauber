@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { rutaHref } from '../routes';
 import Icon from '../../shared/ui/Icon';
 
-const NAV = [['inicio', 'Resumen'], ['clientes', 'Clientes'], ['equipos', 'Equipos'], ['copias', 'Copias'], ['por-clasificar', 'Errores pendientes'], ['eventos', 'Eventos'], ['informes', 'Informes']];
+const NAV = [['inicio', 'Resumen'], ['equipos', 'Equipos'], ['servidores', 'Servidores'], ['copias', 'Copias'], ['por-clasificar', 'Errores pendientes'], ['eventos', 'Eventos'], ['informes', 'Informes']];
 const navPath = (key) => key === 'inicio' ? '/' : `/${key}`;
 
-export default function Header({ nombre, vista, onNavegar, esAdmin, onCuenta, onNotificaciones, onVolver, mostrarVolver = false }) {
+export default function Header({ nombre, vista, etiquetaVista, onNavegar, esAdmin, onCuenta, onNotificaciones, onVolver, mostrarVolver = false }) {
   const [abierto, setAbierto] = useState(false);
   const toggle = useRef(null);
   useEffect(() => { setAbierto(false); }, [vista]);
@@ -49,7 +49,7 @@ export default function Header({ nombre, vista, onNavegar, esAdmin, onCuenta, on
         {nombre && mostrarVolver && <button className="topbar-back" type="button" onClick={onVolver}>
           <Icon name="arrow" className="back-arrow" size={17} />Volver
         </button>}
-        <span>Intranet <span className="topbar-divider">/</span> <strong>{NAV.find(([key]) => key === vista)?.[1] || 'Resumen'}</strong></span>
+        <span>Intranet <span className="topbar-divider">/</span> <strong>{etiquetaVista || NAV.find(([key]) => key === vista)?.[1] || 'Resumen'}</strong></span>
       </div>
       <div className="dashboard-topbar-actions">
         {nombre && <button className="topbar-notifications" aria-label="Notificaciones" type="button" onClick={onNotificaciones}><Icon name="bell" size={20} /></button>}

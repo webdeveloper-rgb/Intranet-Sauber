@@ -1,5 +1,6 @@
 const icons = {
   equipos: 'fa-desktop',
+  servidores: 'fa-server',
   inicio: 'fa-table-cells-large',
   clientes: 'fa-users',
   copias: 'fa-database',

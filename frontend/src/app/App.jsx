@@ -134,8 +134,12 @@ export default function App() {
       destino = `/clientes/${encodeURIComponent(String(actual.clienteId || 'sin-asignar'))}`;
     } else if (actual.vista === 'copias' && actual.copiaId) {
       destino = '/copias';
+    } else if (actual.vista === 'ficha-equipo' && actual.equipoId) {
+      destino = '/equipos';
     } else if (actual.vista === 'inicio' && actual.equipoId) {
-      destino = '/';
+      destino = actual.path.startsWith('/equipos/') ? '/equipos' : '/';
+    } else if (actual.vista === 'servidores' && actual.equipoId) {
+      destino = '/servidores';
     }
     // Si no hay una ruta interna anterior, salir de esta vista sustituyendo
     // la entrada actual; empujarla de nuevo al historial crea un ciclo al volver.
@@ -263,6 +267,7 @@ export default function App() {
   return (
     <>
       <Header nombre={sesion ? sesion.nombre : ''} vista={vista} onNavegar={navegar}
+        etiquetaVista={(vista === 'clientes' || vista === 'ficha-equipo') && ruta.equipoId ? 'Ficha de equipo' : undefined}
         onVolver={volver} mostrarVolver={vista !== 'inicio' || Boolean(ruta.equipoId)}
         esAdmin={sesion?.rol === 'admin'}
         onCuenta={() => { setNotificacionesAbiertas(false); setCuentaAbierta(true); }}
@@ -273,8 +278,15 @@ export default function App() {
             refreshSignal={actualizacionEquipos} onNavigate={navegar} />
             : <Resumen refreshSignal={actualizacionEquipos} onNavigate={navegar} />)
             : estadoSesion
+        ) : vista === 'ficha-equipo' ? (
+          sesion ? <Inicio key={`ficha-${ruta.equipoId}`} equipoId={ruta.equipoId} sesion={sesion}
+            refreshSignal={actualizacionEquipos} onNavigate={navegar} /> : estadoSesion
         ) : vista === 'equipos' ? (
           <Equipos filtros={ruta.filtros} refreshSignal={actualizacionEquipos} onNavigate={navegar} />
+        ) : vista === 'servidores' ? (
+          ruta.equipoId ? <Inicio key={`servidor-${ruta.equipoId}`} equipoId={ruta.equipoId} sesion={sesion}
+            refreshSignal={actualizacionEquipos} onNavigate={navegar} />
+            : <Equipos modo="servidores" filtros={ruta.filtros} refreshSignal={actualizacionEquipos} onNavigate={navegar} />
         ) : vista === 'informes' ? (
           sesion ? <InformeCopias onNavigate={navegar} /> : estadoSesion
         ) : vista === 'por-clasificar' ? (
@@ -286,7 +298,7 @@ export default function App() {
           <Clientes key={vista} copiaId={ruta.copiaId} sesion={sesion} refreshSignal={actualizacionEquipos}
             clienteId={ruta.clienteId} equipoId={ruta.equipoId} pestana={ruta.pestana} onNavigate={navegar} />
         ) : (
-          <>
+          <section className="copias-page" aria-labelledby="copias-titulo">
             <PageHeading id="copias-titulo" eyebrow="Operaciones"
               title={filtro === 'sin' ? 'Errores críticos sin copia' : 'Historial de copias'}
               description={filtro === 'sin'
@@ -306,7 +318,7 @@ export default function App() {
               onOpen={abrir} rep={rep} horas={f.horas} claveEquipo={claveEquipo} />
             <Paginacion total={rows.length} pagina={paginaCopias.page} paginas={paginaCopias.pageCount}
               porPagina={paginaCopias.pageSize} onCambiar={paginaCopias.setPage} etiqueta="copias" />
-          </>
+          </section>
         )}
       </main>
       {cur && vista === 'copias' && (

@@ -90,7 +90,11 @@ export default function Resumen({ refreshSignal, onNavigate }) {
         <span>{titulo}<Icon name="arrow" size={14} /></span><strong>{valor(numero)}</strong><small>{nota}</small>
       </button>)}
     </div>
-    <div className="dashboard-context"><span><strong>{valor(resumen?.total_equipos)}</strong> equipos registrados</span><span><strong>{valor(resumen?.agentes)}</strong> con agente de monitorización</span></div>
+    <div className="dashboard-context">
+      <a href={rutaHref('/equipos')} onClick={(event) => navegar(event, '/equipos')}>Ver inventario de equipos ↗</a>
+      <a href={rutaHref('/servidores')} onClick={(event) => navegar(event, '/servidores')}>Ver inventario de servidores ↗</a>
+      <span><strong>{valor(resumen?.agentes)}</strong> con agente de monitorización</span>
+    </div>
     <div className="dashboard-overview">
       <section className="dashboard-panel" aria-labelledby="copias-resumen-titulo">
         <div className="dashboard-panel-heading"><div><span className="eyebrow">Actividad reciente</span><h2 id="copias-resumen-titulo">Copias · últimas 24 horas</h2></div><a href={rutaHref('/copias')} onClick={(e) => navegar(e, '/copias')}>Ver historial ↗</a></div>
@@ -118,18 +122,18 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       </div>
       {!filas.length && <div className="empty-state" role="status">{!datos ? cargando ? 'Cargando equipos…' : 'Datos no disponibles' : equipos.length ? 'No hay equipos que coincidan con los filtros.' : 'No hay incidencias ni copias activas en este momento.'}</div>}
       <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table"><thead><tr><th>Prioridad</th><th>Equipo / cliente</th><th>Errores Windows</th><th>Errores copias</th><th>Último evento o alerta</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
-        {pagina.items.map((e) => <tr key={e.id}><td><span className={`queue-priority level-${prioridad(e)}`}>{['En curso', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span></td>
-          <td><a href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))}>{e.nombre}</a><small>{e.cliente || 'Sin asignar'}{e.tipo === 'servidor' ? ' · Servidor' : ''}</small></td>
-          <td><div className="queue-badges">
+        {pagina.items.map((e) => <tr key={e.id}><td data-label="Prioridad"><span className={`queue-priority level-${prioridad(e)}`}>{['En curso', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span></td>
+          <td data-label="Equipo / cliente"><a href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))}>{e.nombre}</a><small>{e.cliente || 'Sin asignar'}{e.tipo === 'servidor' ? ' · Servidor' : ''}</small></td>
+          <td data-label="Errores Windows"><div className="queue-badges">
             {Number(e.eventos_windows) > 0 && <span className="queue-badge error">{e.eventos_windows} {Number(e.eventos_windows) === 1 ? 'evento' : 'eventos'} de Windows</span>}
             {Number(e.alertas_hardware) > 0 && <span className="queue-badge error">{e.alertas_hardware} {Number(e.alertas_hardware) === 1 ? 'alerta crítica' : 'alertas críticas'} de hardware</span>}
             {!Number(e.eventos_windows) && !Number(e.alertas_hardware) && <span className="equipos-muted">Sin errores Windows</span>}
-          </div></td><td><div className="queue-badges">
+          </div></td><td data-label="Errores copias"><div className="queue-badges">
             {Number(e.errores_pendientes) > 0 && <span className="queue-badge error">{e.errores_pendientes} {Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} registrados</span>}
             {e.sin_copia && <span className="queue-badge warning">Error crítico: copia no recibida</span>}
 
             {!Number(e.errores_pendientes) && !e.sin_copia && !Number(e.copias_en_curso) && <span className="equipos-muted">Sin errores de copias</span>}
-          </div></td><td className="queue-event">{e.errores_evento?.[0]?.titulo || '—'}</td><td><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Revisar ${e.nombre}`}>Revisar ↗</a></td></tr>)}
+          </div></td><td data-label="Último evento" className="queue-event">{e.errores_evento?.[0]?.titulo || '—'}</td><td data-label="Acción"><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Revisar ${e.nombre}`}>Revisar ↗</a></td></tr>)}
       </tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta="equipos" />
       <p className="dashboard-queue-note">Los fallos de copia son los errores conservados. Los eventos abarcan 30 días en modo estándar y todo lo disponible en auditoría completa; las alertas de hardware son las activas.</p>

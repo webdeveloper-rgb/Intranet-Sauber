@@ -32,8 +32,18 @@ export function leerRuta() {
     const filtros = Object.fromEntries(['q', 'cliente', 'tipo', 'estado', 'agente', 'copias', 'orden']
       .map((key) => [key, params.get(key) || '']));
     const query = new URLSearchParams(Object.entries(filtros).filter(([, value]) => value)).toString();
-    return { vista: equipoId ? 'inicio' : 'equipos', clienteId: null, equipoId, copiaId: null, filtros,
+    return { vista: equipoId ? 'ficha-equipo' : 'equipos', clienteId: null, equipoId, copiaId: null, filtros,
       path: equipoId ? `/equipos/${equipoId}` : `/equipos${query ? `?${query}` : ''}` };
+  }
+
+  if (partes[0] === 'servidores') {
+    const servidorId = /^\d+$/.test(partes[1] || '') ? Number(partes[1]) : null;
+    const params = new URLSearchParams(window.location.search);
+    const filtros = Object.fromEntries(['q', 'cliente', 'estado', 'agente', 'copias', 'orden']
+      .map((key) => [key, params.get(key) || '']));
+    const query = new URLSearchParams(Object.entries(filtros).filter(([, value]) => value)).toString();
+    return { vista: 'servidores', clienteId: null, equipoId: servidorId, copiaId: null, filtros,
+      path: servidorId ? `/servidores/${servidorId}` : `/servidores${query ? `?${query}` : ''}` };
   }
 
   // Canonicaliza enlaces antiguos sin romper marcadores guardados.
@@ -54,7 +64,7 @@ export function leerRuta() {
   if (partes[0] === 'clientes') {
     const cliente = partes[1] || null;
     const equipo = partes[2] === 'equipos' && /^\d+$/.test(partes[3] || '') ? Number(partes[3]) : null;
-    if (!cliente) return { vista: 'clientes', clienteId: null, equipoId: null, path: '/clientes' };
+    if (!cliente) return { vista: 'equipos', clienteId: null, equipoId: null, filtros: {}, path: '/equipos' };
     if (['sin-asignar', 'sin-satbk', 'cliente-inactivo'].includes(cliente) || /^\d+$/.test(cliente)) {
       const clienteId = /^\d+$/.test(cliente) ? Number(cliente) : cliente;
       const pathCliente = `/clientes/${encodeURIComponent(cliente)}`;
@@ -62,6 +72,11 @@ export function leerRuta() {
       const copia = new URLSearchParams(window.location.search).get('copia');
       const pestana = equipo && ['copias', 'monitor', 'eventos', 'configuracion'].includes(tab) ? tab : 'resumen';
       const copiaId = equipo && pestana === 'copias' && /^\d+$/.test(copia || '') ? Number(copia) : null;
+      if (!equipo) {
+        return { vista: 'equipos', clienteId: null, equipoId: null, copiaId: null,
+          filtros: { q: '', cliente: String(clienteId), tipo: '', estado: '', agente: '', copias: '', orden: '' },
+          path: `/equipos?cliente=${encodeURIComponent(String(clienteId))}` };
+      }
       return {
         vista: 'clientes', clienteId, equipoId: equipo, pestana, copiaId,
         path: equipo ? `${pathCliente}/equipos/${equipo}${pestana === 'resumen' ? '' : `?tab=${pestana}${copiaId ? `&copia=${copiaId}` : ''}`}` : pathCliente,
