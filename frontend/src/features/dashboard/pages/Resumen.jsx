@@ -7,11 +7,18 @@ import Paginacion from '../../../shared/ui/Paginacion';
 import { usePagination } from '../../../shared/hooks/usePagination';
 import Icon from '../../../shared/ui/Icon';
 
-const ESTADOS = [['OK', 'Correctas', 'ok'], ['ERROR', 'Fallidas', 'error'], ['WARNING', 'Advertencias', 'warning'], ['REVISION', 'Errores pendientes de clasificación', 'pending']];
+const ESTADOS = [
+  ['OK', 'Correctas', 'ok'],
+  ['ERROR', 'Fallidas', 'error'],
+  ['WARNING', 'Advertencias', 'warning'],
+  ['REVISION', 'Pendientes de clasificación', 'pending'],
+  ['RUNNING', 'En curso', 'running'],
+];
 const conError = (e) => Number(e.errores_pendientes) > 0 || Number(e.total_errores_evento) > 0 || e.sin_copia || e.sin_informe;
 const prioridad = (e) => e.critico ? 3 : ((e.tipo === 'servidor' && (Number(e.errores_pendientes) > 0 || e.sin_copia)) ? 2 : conError(e) ? 1 : 0);
+const erroresRegistrados = (e) => Number(e.errores_pendientes || 0) + Number(e.total_errores_evento || 0);
 const destino = (e) => `/clientes/${e.cliente_id || 'sin-asignar'}/equipos/${e.id}`;
-const FILTROS = [['todos', 'Toda la actividad'], ['incidencias', 'Con incidencias'], ['copias', 'Fallos de copia'], ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h']];
+const FILTROS = [['incidencias', 'Con incidencias'], ['todos', 'Toda la actividad'], ['copias', 'Fallos de copia'], ['sin-copia', 'Sin copia >24 h'], ['sin-informe', 'Sin informe >24 h']];
 
 export default function Resumen({ refreshSignal, onNavigate }) {
   const [datos, setDatos] = useState(null);
@@ -20,7 +27,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
   const [revision, setRevision] = useState(0);
   const cargaInicialCompletada = useRef(false);
   const [busqueda, setBusqueda] = useState('');
-  const [filtro, setFiltro] = useState('todos');
+  const [filtro, setFiltro] = useState('incidencias');
   useEffect(() => {
     let activo = true;
     let pendiente = false;
@@ -54,7 +61,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
     event.preventDefault();
     onNavigate(destino(equipo));
   };
-  const equipos = datos?.equipos || [];
+  const equiposDisponibles = Array.isArray(datos?.equipos);
   const resumen = datos?.resumen;
   const filas = useMemo(() => (datos?.equipos || []).filter((e) => {
     if (filtro === 'incidencias' && !conError(e)) return false;
@@ -63,81 +70,134 @@ export default function Resumen({ refreshSignal, onNavigate }) {
     if (filtro === 'sin-informe' && !e.sin_informe) return false;
     return norm([e.nombre, e.cliente, e.software].filter(Boolean).join(' ')).includes(norm(busqueda.trim()));
   }).sort((a, b) => prioridad(b) - prioridad(a)
-    || (Number(b.errores_pendientes) + Number(b.total_errores_evento)) - (Number(a.errores_pendientes) + Number(a.total_errores_evento))
+    || erroresRegistrados(b) - erroresRegistrados(a)
     || a.nombre.localeCompare(b.nombre, 'es')), [datos, busqueda, filtro]);
   const pagina = usePagination(filas, 6, `${filtro}|${busqueda}`);
-  const valor = (n) => datos ? Number(n || 0).toLocaleString('es-ES') : '—';
-  const copias = Object.fromEntries((datos?.copias || []).map((c) => [c.estado, Number(c.total)]));
+  const valor = (n) => n === null || n === undefined ? '—' : Number(n).toLocaleString('es-ES');
+  const copiasDisponibles = Array.isArray(datos?.copias);
+  const copias = Object.fromEntries((copiasDisponibles ? datos.copias : []).map((c) => [c.estado, Number(c.total)]));
   const totalCopias = Object.values(copias).reduce((a, b) => a + b, 0);
-  const ingesta = datos?.integraciones.ingesta;
-  const sync = datos?.integraciones.clientes;
+  const ingesta = datos?.integraciones?.ingesta;
+  const sync = datos?.integraciones?.clientes;
+  const estadoIngesta = !datos ? 'Esperando datos' : !ingesta ? 'Sin datos de recepción'
+    : ingesta.retrasada ? 'Recepción retrasada'
+      : ingesta.ok === null || ingesta.ok === undefined ? 'Recepción en curso'
+        : Number(ingesta.ok) === 0 ? 'Última recepción con errores' : 'Recepción al día';
+  const estadoClientes = !datos ? 'Esperando datos' : !sync ? 'Sin datos de sincronización'
+    : sync.ok === null || sync.ok === undefined ? 'Sincronización en curso'
+      : Number(sync.ok) === 1 ? 'Última sincronización correcta' : 'Última sincronización con errores';
   const integraciones = [
-    ['Recepción de copias · n8n', !ingesta ? 'Sin recepciones' : ingesta.retrasada ? 'Recepción retrasada' : ingesta.ok === null ? 'Recepción en curso' : Number(ingesta.ok) === 0 ? 'Última recepción con errores' : 'Recepción al día', ingesta?.fecha, !ingesta || ingesta.ok === null || Number(ingesta.ok) === 0 || ingesta.retrasada],
-    ['Clientes', !sync ? 'Sin sincronizaciones' : sync.ok === null ? 'Sincronización en curso' : Number(sync.ok) === 1 ? 'Última sincronización correcta' : 'Última sincronización con errores', sync?.fecha, !sync || Number(sync.ok) !== 1],
-    ['Monitorización', `${valor(resumen?.agentes)} agentes · ${valor(resumen?.sin_informe)} sin informar >24 h`, 'La ausencia de informes no confirma una desconexión.', Number(resumen?.sin_informe) > 0],
+    { nombre: 'Recepción de copias · n8n', estado: estadoIngesta, fecha: ingesta?.fecha || '—',
+      tono: !datos || !ingesta ? 'pending' : ingesta.retrasada ? 'warning'
+        : ingesta.ok === null || ingesta.ok === undefined ? 'pending'
+          : Number(ingesta.ok) === 0 ? 'error' : 'ok' },
+    { nombre: 'Sincronización de clientes', estado: estadoClientes, fecha: sync?.fecha || '—',
+      tono: !datos || !sync || sync.ok === null || sync.ok === undefined ? 'pending' : Number(sync.ok) === 1 ? 'ok' : 'error' },
+    { nombre: 'Agentes de monitorización',
+      estado: resumen?.agentes === undefined ? 'Estado no disponible'
+        : `${valor(resumen.agentes)} agentes · ${valor(resumen.sin_informe)} sin informar >24 h`,
+      fecha: '—', tono: resumen?.sin_informe > 0 ? 'warning' : resumen?.agentes === undefined ? 'pending' : 'ok',
+      enlace: '/equipos', etiquetaEnlace: 'Ver equipos' },
   ];
   return <section className="dashboard-page" aria-labelledby="resumen-titulo" aria-busy={cargando}>
-    <PageHeading id="resumen-titulo" eyebrow="Sauber Ofimática" title="Monitoreo de copias y equipos"
-      description="Estado de las copias de seguridad y los equipos de los clientes."
-      actions={<div className="dashboard-refresh"><span>{datos ? `Actualizado a las ${new Date(datos.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : 'Esperando datos'}</span>
+    <PageHeading id="resumen-titulo" eyebrow="Consola operativa Sauber" title="Monitor de recepción y mantenimiento"
+      description="Estado de copias recibidas, agentes y equipos que requieren atención."
+      actions={<div className="dashboard-refresh"><span>{datos?.actualizado ? `Actualizado a las ${new Date(datos.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : datos ? 'Hora de actualización no disponible' : 'Esperando datos'}</span>
         <button className="btn sec" disabled={cargando} onClick={() => { setCargando(true); setRevision((n) => n + 1); }}><Icon name="refresh" size={15} />{cargando ? 'Actualizando…' : 'Actualizar'}</button></div>} />
     {error && <div className="errbox" role="alert">{error}. {datos ? 'Se mantienen los últimos datos recibidos.' : 'No se pudo cargar el resumen.'} <button className="btn sec" onClick={() => setRevision((n) => n + 1)}>Reintentar</button></div>}
-    <div className="dashboard-health" role="group" aria-label="Estado general de equipos, copias e integraciones">
-    <div className="dashboard-context">
-      <a href={rutaHref('/equipos')} onClick={(event) => navegar(event, '/equipos')}>Ver inventario de equipos ↗</a>
-      <a href={rutaHref('/servidores')} onClick={(event) => navegar(event, '/servidores')}>Ver inventario de servidores ↗</a>
-      <span><strong>{valor(resumen?.agentes)}</strong> con agente de monitorización</span>
-    </div>
-    <div className="dashboard-overview">
-      <section className="dashboard-panel" aria-labelledby="copias-resumen-titulo">
-        <div className="dashboard-panel-heading"><div><span className="eyebrow">Actividad reciente</span><h2 id="copias-resumen-titulo">Copias · últimas 24 horas</h2></div><a href={rutaHref('/copias')} onClick={(e) => navegar(e, '/copias')}>Ver historial ↗</a></div>
-        <div className="backup-headline"><strong>{datos && totalCopias ? `${Math.round((copias.OK || 0) / totalCopias * 100)}%` : '—'}</strong><span>copias correctas<small>{valor(totalCopias)} resultados recibidos</small></span></div>
-        <div className="backup-distribution" aria-label={`${valor(totalCopias)} copias recibidas en las últimas 24 horas`}>
-          {ESTADOS.filter(([key]) => copias[key] > 0).map(([key, label, tono]) => <span key={key} className={`backup-segment ${tono}`} style={{ flexGrow: copias[key] }} title={`${label}: ${copias[key]}`} />)}
-        </div>
-        <div className="backup-counts">{ESTADOS.map(([key, label, tono]) => <div key={key}><span className={`status-dot ${tono}`} /><strong>{valor(copias[key])}</strong><span>{label}</span></div>)}</div>
-        {datos && !totalCopias && <p className="dashboard-muted">No se han recibido copias en las últimas 24 horas.</p>}
-      </section>
-      <section className="dashboard-panel" aria-labelledby="integraciones-titulo">
-        <div className="dashboard-panel-heading"><div><span className="eyebrow">Flujo de datos</span><h2 id="integraciones-titulo">Integraciones</h2></div></div>
-        <div className="integration-list">{integraciones.map(([nombre, estado, fecha, aviso]) => <div className="integration-row" key={nombre}>
-          <span className={`status-dot ${!datos ? 'pending' : aviso ? 'warning' : 'ok'}`} /><div><strong>{nombre}</strong><span>{datos ? estado : 'Cargando estado…'}</span></div><small>{datos ? fecha || 'Sin datos' : '—'}</small>
-        </div>)}</div>
-      </section>
-    </div>
-    </div>
     <section className="dashboard-panel dashboard-queue" aria-labelledby="cola-titulo">
-      <div className="dashboard-panel-heading"><div><span className="eyebrow">Seguimiento operativo</span><h2 id="cola-titulo">Equipos que requieren atención</h2><p>Hardware crítico primero; después, servidores con fallos o copias ausentes.</p></div><span className="queue-count">{valor(equipos.filter(conError).length)} con incidencias</span></div>
+      <div className="dashboard-panel-heading">
+        <div>
+          <span className="eyebrow">Atención prioritaria</span>
+          <h2 id="cola-titulo">Equipos que requieren atención</h2>
+          <p>Fallos de copia, informes atrasados y alertas activas. Selecciona una fila para abrir la ficha.</p>
+        </div>
+        <nav className="operations-shortcuts" aria-label="Inventarios">
+          <a href={rutaHref('/equipos')} onClick={(event) => navegar(event, '/equipos')}>Equipos <Icon name="arrow" size={12} /></a>
+          <a href={rutaHref('/servidores')} onClick={(event) => navegar(event, '/servidores')}>Servidores <Icon name="arrow" size={12} /></a>
+        </nav>
+      </div>
       <div className="queue-filters"><label><span className="sr-only">Buscar equipo o cliente</span><input type="search" placeholder="Buscar equipo, cliente o software…" value={busqueda} onChange={(e) => setBusqueda(e.target.value)} /></label>
         <label><span className="sr-only">Filtrar actividad</span><select value={filtro} onChange={(e) => setFiltro(e.target.value)}>{FILTROS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-        {(busqueda || filtro !== 'todos') && <button className="btn sec" onClick={() => { setBusqueda(''); setFiltro('todos'); }}>Limpiar</button>}
-        <span>{filas.length} resultados</span>
+        {(busqueda || filtro !== 'incidencias') && <button className="btn sec" onClick={() => { setBusqueda(''); setFiltro('incidencias'); }}>Limpiar</button>}
+        <span>{equiposDisponibles ? `${filas.length} ${filtro === 'incidencias' ? 'equipos con incidencias' : 'equipos'}` : datos ? 'Datos de equipos no disponibles' : 'Esperando datos'}</span>
       </div>
-      {!filas.length && <div className="empty-state" role="status">{!datos ? cargando ? 'Cargando equipos…' : 'Datos no disponibles' : equipos.length ? 'No hay equipos que coincidan con los filtros.' : 'No hay incidencias ni copias activas en este momento.'}</div>}
-      <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table"><thead><tr><th>Prioridad</th><th>Equipo / cliente</th><th>Errores Windows</th><th>Errores copias</th><th>Último evento o alerta</th><th><span className="sr-only">Acciones</span></th></tr></thead><tbody>
-        {pagina.items.map((e) => <tr key={e.id} className="dashboard-row-link" tabIndex={0} role="link"
-          aria-label={`Abrir ficha de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
-          onKeyDown={(event) => {
-            if (event.target.closest('a,button,input,select,textarea')) return;
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              onNavigate(destino(e));
-            }
-          }}><td data-label="Prioridad"><span className={`queue-priority level-${prioridad(e)}`}>{['En curso', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span></td>
-          <td data-label="Equipo / cliente"><a href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))}>{e.nombre}</a><small>{e.cliente || 'Sin asignar'}{e.tipo === 'servidor' ? ' · Servidor' : ''}</small></td>
-          <td data-label="Errores Windows"><div className="queue-badges">
-            {Number(e.eventos_windows) > 0 && <span className="queue-badge error">{e.eventos_windows} {Number(e.eventos_windows) === 1 ? 'evento' : 'eventos'} de Windows</span>}
-            {Number(e.alertas_hardware) > 0 && <span className="queue-badge error">{e.alertas_hardware} {Number(e.alertas_hardware) === 1 ? 'alerta crítica' : 'alertas críticas'} de hardware</span>}
-            {!Number(e.eventos_windows) && !Number(e.alertas_hardware) && <span className="equipos-muted">Sin errores Windows</span>}
-          </div></td><td data-label="Errores copias"><div className="queue-badges">
-            {Number(e.errores_pendientes) > 0 && <span className="queue-badge error">{e.errores_pendientes} {Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} registrados</span>}
-            {e.sin_copia && <span className="queue-badge warning">Error crítico: copia no recibida</span>}
-
-            {!Number(e.errores_pendientes) && !e.sin_copia && !Number(e.copias_en_curso) && <span className="equipos-muted">Sin errores de copias</span>}
-          </div></td><td data-label="Último evento" className="queue-event">{e.errores_evento?.[0]?.titulo || '—'}</td><td data-label="Acción"><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Revisar ${e.nombre}`}>Revisar ↗</a></td></tr>)}
+      {!filas.length && <div className="empty-state" role="status">{!equiposDisponibles ? !datos && cargando ? 'Cargando equipos…' : 'Datos de equipos no disponibles.' : filtro === 'incidencias' && !busqueda ? 'No hay incidencias activas de copias o monitorización.' : 'No hay equipos que coincidan con estos filtros.'}</div>}
+      <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table">
+        <thead><tr><th>Equipo / cliente</th><th>Copias · estado y última recepción</th><th>Agente · último informe</th><th>Incidencia activa</th><th><span className="sr-only">Ficha</span></th></tr></thead><tbody>
+        {pagina.items.map((e) => {
+          const erroresCopia = Number(e.errores_pendientes || 0);
+          const ultimoEvento = e.errores_evento?.[0]?.titulo;
+          const estadoCopia = erroresCopia
+            ? `${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
+            : e.sin_copia ? 'Sin copia >24 h'
+              : e.copias_en_curso ? 'Copia en curso'
+                : e.tiene_copias ? 'Sin fallos registrados' : 'Sin copias recibidas';
+          const claseCopia = erroresCopia ? 'error' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
+          const ultimaCopia = e.ultima_copia || (e.tiene_copias ? 'Fecha no disponible' : 'Sin recepción registrada');
+          const estadoAgente = !e.tiene_monitor ? 'Sin agente'
+            : e.sin_informe ? 'Sin informe >24 h'
+              : e.monitor_last_seen ? 'Agente informando' : 'Informe no disponible';
+          const ultimoInforme = e.monitor_last_seen || (e.tiene_monitor ? 'Fecha no disponible' : '—');
+          const incidenciaActual = ultimoEvento || (e.critico ? 'Alerta crítica de hardware'
+            : erroresCopia ? 'Errores de copia pendientes'
+              : e.sin_copia ? 'No se recibió una copia en más de 24 h'
+                : e.sin_informe ? 'El agente no informa desde hace más de 24 h' : '—');
+          return <tr key={e.id} className="dashboard-row-link" tabIndex={0} role="link"
+            aria-label={`Abrir ficha de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
+            onKeyDown={(event) => {
+              if (event.target.closest('a,button,input,select,textarea')) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                onNavigate(destino(e));
+              }
+            }}>
+            <td data-label="Equipo / cliente">
+              <span className={`queue-priority level-${prioridad(e)}`}>{['Sin alertas', 'Atención', 'Alta', 'Crítica'][prioridad(e)]}</span>
+              <a href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))}>{e.nombre}</a>
+              <small>{e.cliente || 'Sin asignar'}{e.tipo === 'servidor' ? ' · Servidor' : ''}</small>
+            </td>
+            <td data-label="Copias">
+              <span className={`operations-state ${claseCopia}`}>{estadoCopia}</span>
+              {e.sin_copia && erroresCopia > 0 && <span className="operations-state warning">Sin copia &gt;24 h</span>}
+              <small>Última recepción: {ultimaCopia}</small>
+            </td>
+            <td data-label="Agente">
+              <span className={`operations-state${e.sin_informe ? ' warning' : !e.tiene_monitor || !e.monitor_last_seen ? ' muted' : ' ok'}`}>{estadoAgente}</span>
+              <small>Último informe: {ultimoInforme}</small>
+            </td>
+            <td data-label="Incidencia activa" className="queue-event">{incidenciaActual}</td>
+            <td data-label="Ficha"><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a></td>
+          </tr>;
+        })}
       </tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta="equipos" />
-      <p className="dashboard-queue-note">Los fallos de copia son los errores conservados. Los eventos abarcan 30 días en modo estándar y todo lo disponible en auditoría completa; las alertas de hardware son las activas.</p>
+      <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no existe historial para el equipo.</p>
+    </section>
+    <section className="dashboard-panel operations-feed" aria-labelledby="recepcion-titulo">
+      <div className="dashboard-panel-heading">
+        <div><span className="eyebrow">Actividad reciente</span><h2 id="recepcion-titulo">Recepción de copias e integraciones</h2></div>
+        <a href={rutaHref('/copias')} onClick={(event) => navegar(event, '/copias')}>Abrir historial de copias ↗</a>
+      </div>
+      <div className="operations-receipt" aria-label="Estados de copia en las últimas 24 horas">
+        <strong>{copiasDisponibles ? `${valor(totalCopias)} resultados en las últimas 24 horas` : 'Resultados de las últimas 24 horas no disponibles'}</strong>
+        <div className="operations-receipt-states">
+          {ESTADOS.map(([key, label, tono]) => (
+            <span key={key}><span className={`status-dot ${tono}`} /><strong>{copiasDisponibles ? valor(copias[key] || 0) : '—'}</strong> {label}</span>
+          ))}
+        </div>
+      </div>
+      <div className="operations-integrations-wrap">
+        <table className="operations-integrations">
+          <thead><tr><th scope="col">Flujo</th><th scope="col">Estado actual</th><th scope="col">Último dato recibido</th><th scope="col">Acceso</th></tr></thead>
+          <tbody>{integraciones.map((item) => <tr key={item.nombre}>
+            <th scope="row">{item.nombre}</th>
+            <td data-label="Estado actual"><span className={`operations-integration-state ${item.tono}`}><span className="status-dot" />{item.estado}</span></td>
+            <td data-label="Último dato recibido">{item.fecha}</td>
+            <td data-label="Acceso" className={!item.enlace ? 'operations-integration-no-access' : undefined}>{item.enlace && <a href={rutaHref(item.enlace)} onClick={(event) => navegar(event, item.enlace)}>{item.etiquetaEnlace} ↗</a>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
     </section>
   </section>;
 }
