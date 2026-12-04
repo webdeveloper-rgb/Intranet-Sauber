@@ -14,9 +14,9 @@ function Campo({ label, value, ayuda }) {
 
 const SUBTABS = [['salud', 'Salud'], ['hardware', 'Hardware'], ['software', 'Software'], ['eventos', 'Eventos de Windows']];
 
-function Tarjeta({ titulo, cuenta, children, ancha = false, mostrar = true }) {
+function Tarjeta({ titulo, cuenta, children, ancha = false, una = false, mostrar = true }) {
   if (!mostrar || !children) return null;
-  return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}`}>
+  return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}${una ? ' una' : ''}`}>
     <header><h4>{titulo}</h4>{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</header>
     <div className="monitor-tarjeta-cuerpo">{children}</div>
   </article>;
@@ -254,7 +254,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
               </li>)}</ul>
               : <p>Sin alertas de hardware activas.</p>}
         </article>
-        <Tarjeta titulo="Agente de monitorización">
+        <Tarjeta ancha titulo="Agente de monitorización">
           <dl className="monitor-campos">
             <Campo label="Versión del agente" value={monitor.agentVersion || 'No informada'} />
             <Campo label="Modo de eventos aplicado" value={modoAgente === 'full' ? 'Auditoría Completa' : 'Estándar'} />
@@ -284,21 +284,37 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
         <Campo label="Tiempo encendido del PC al informe" value={tiempoEncendido(monitor.system?.lastBootUtc, monitor.timestampUtc)} ayuda="Tiempo desde el último arranque hasta el informe recibido. No son las horas acumuladas del disco." />
       </dl>
         </Tarjeta>
-        <Tarjeta titulo="Placa base y BIOS" mostrar={placaDisponible}>
-          <dl className="monitor-campos">
-            <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
-            <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
-          </dl>
-        </Tarjeta>
-        <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
-          <Lista items={monitor.cpus} render={(cpu) => <>
-            <Campo label="Modelo" value={cpu.name} />
-            <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
-            <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
-            <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
-          </>} />
-        </Tarjeta>
-        <Tarjeta titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
+        <div className="monitor-par">
+          <Tarjeta titulo="Placa base y BIOS" mostrar={placaDisponible}>
+            <dl className="monitor-campos">
+              <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
+              <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
+            </dl>
+          </Tarjeta>
+          <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
+            <Lista items={monitor.cpus} render={(cpu) => <>
+              <Campo label="Modelo" value={cpu.name} />
+              <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
+              <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
+              <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
+            </>} />
+          </Tarjeta>
+          <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
+            <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
+              <Campo label="Modelo" value={gpu.name} />
+              <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+            </>} />
+          </Tarjeta>
+          <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
+            <Lista items={monitor.batteries} render={(battery) => <>
+              <Campo label="Batería" value={battery.name} />
+              <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
+              <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
+              <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
+            </>} />
+          </Tarjeta>
+        </div>
+        <Tarjeta ancha titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
           <Lista items={monitor.ram} render={(module) => <>
             <Campo label="Ranura" value={module.slot} />
             <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
@@ -306,13 +322,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
             <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
           </>} />
         </Tarjeta>
-        <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
-          <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
-            <Campo label="Modelo" value={gpu.name} />
-            <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
-          </>} />
-        </Tarjeta>
-        <Tarjeta titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
+        <Tarjeta ancha titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
           <Lista items={monitor.disks} render={(disk) => <>
             <Campo label="Modelo" value={disk.model} />
             <Campo label="Vida útil restante" value={disk.lifeLeftPercent != null ? `${disk.lifeLeftPercent}%` : 'No disponible'} />
@@ -324,19 +334,11 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
             <Campo label="Errores lectura / escritura" value={[disk.readErrorsTotal, disk.writeErrorsTotal].filter((v) => v != null).join(' / ')} />
           </>} />
         </Tarjeta>
-        <Tarjeta titulo="Volúmenes" cuenta={monitor.volumes?.length || 0} mostrar={monitor.volumes?.length >= 1}>
+        <Tarjeta ancha titulo="Volúmenes" cuenta={monitor.volumes?.length || 0} mostrar={monitor.volumes?.length >= 1}>
           <Lista items={monitor.volumes} render={(volume) => <>
             <Campo label="Unidad" value={[volume.drive, volume.label].filter(Boolean).join(' · ')} />
             <Campo label="Espacio libre / capacidad del volumen" value={espacioVolumen(volume)} ayuda="Espacio de esta unidad lógica. Se muestra aparte de la capacidad física del disco." />
             <Campo label="Sistema de archivos" value={volume.fileSystem} />
-          </>} />
-        </Tarjeta>
-        <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
-          <Lista items={monitor.batteries} render={(battery) => <>
-            <Campo label="Batería" value={battery.name} />
-            <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
-            <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
-            <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
           </>} />
         </Tarjeta>
       </div>
@@ -344,7 +346,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
 
     <div role="tabpanel" id="monitor-panel-software" aria-labelledby="monitor-tab-software" className="monitor-subpanel" hidden={subtab !== 'software'}>
       <div className="monitor-tarjetas">
-        <Tarjeta titulo="Software y protección" ancha>
+        <Tarjeta titulo="Software y protección" ancha una>
       <dl className="monitor-campos">
         <Campo label="Antivirus detectado" value={productosSoftware(monitor.software, 'antivirusProducts')} ayuda="Combina productos registrados en el Centro de seguridad y nombres de aplicaciones conocidas." />
         <Campo label="Software de copias detectado" value={productosSoftware(monitor.software, 'backupProducts')} />

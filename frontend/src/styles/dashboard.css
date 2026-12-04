@@ -3237,26 +3237,40 @@ header.app-header.dashboard-topbar {
 
 /* ============================================================
    Diagnóstico: franja de indicadores + subpestañas + tarjetas
+   Rejilla de 2 columnas iguales, separación única de 14px.
    ============================================================ */
 .ficha-equipo .monitor-panel {
+  --mon-gap: 14px;
   display: grid;
-  gap: 14px;
+  gap: var(--mon-gap);
   min-width: 0;
 }
 
+.ficha-equipo .monitor-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+}
+
+.ficha-equipo .monitor-heading h3 { margin: 0; }
+
+/* Indicadores: 4 columnas iguales, misma altura */
 .ficha-equipo .monitor-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: var(--mon-gap);
 }
 
 .ficha-equipo .monitor-kpi {
   --kpi: var(--mut);
   display: grid;
-  gap: 2px;
-  align-content: start;
+  grid-template-rows: auto 1fr auto;
+  gap: 3px;
   min-width: 0;
-  padding: 11px 13px 11px 15px;
+  min-height: 82px;
+  padding: 12px 14px 12px 16px;
   border: 1px solid var(--bd);
   border-left: 3px solid var(--kpi);
   border-radius: 10px;
@@ -3276,34 +3290,33 @@ header.app-header.dashboard-topbar {
   transition: border-color var(--transition-fast), transform var(--transition-fast);
 }
 
-.ficha-equipo button.monitor-kpi:hover {
-  border-color: var(--kpi);
-  transform: translateY(-1px);
-}
+.ficha-equipo button.monitor-kpi:hover { border-color: var(--kpi); transform: translateY(-1px); }
+.ficha-equipo button.monitor-kpi:focus-visible,
+.ficha-equipo .monitor-subtabs > button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .ficha-equipo .monitor-kpi-etiqueta {
   color: var(--mut);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: .02em;
+  letter-spacing: .03em;
   text-transform: uppercase;
 }
 
 .ficha-equipo .monitor-kpi strong {
+  align-self: start;
   color: var(--heading);
-  font-size: 15px;
-  line-height: 1.25;
+  font-size: 16px;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
-.ficha-equipo .monitor-kpi small {
-  color: var(--mut);
-  font-size: 11px;
-}
+.ficha-equipo .monitor-kpi small { color: var(--mut); font-size: 11px; min-height: 14px; }
 
-/* Subpestañas (estilo segmentado, más ligero que las pestañas principales) */
+/* Subpestañas: 4 columnas iguales */
 .ficha-equipo .monitor-subtabs {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(max-content, 1fr);
   gap: 4px;
   padding: 4px;
   overflow-x: auto;
@@ -3318,11 +3331,10 @@ header.app-header.dashboard-topbar {
 .ficha-equipo .monitor-subtabs > button {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  flex: 1 0 auto;
   justify-content: center;
-  min-height: 34px;
-  padding: 6px 14px;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 16px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -3344,33 +3356,45 @@ header.app-header.dashboard-topbar {
 }
 
 .ficha-equipo .monitor-subtab-count {
-  min-width: 18px;
+  min-width: 20px;
   padding: 1px 6px;
   border-radius: var(--radius-pill);
   background: var(--wab);
   color: var(--wa);
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.5;
   text-align: center;
 }
 
-.ficha-equipo .monitor-subtab-count.error {
-  background: var(--erb);
-  color: var(--er);
-}
+.ficha-equipo .monitor-subtab-count.error { background: var(--erb); color: var(--er); }
 
-.ficha-equipo .monitor-subpanel[hidden] { display: none; }
 .ficha-equipo .monitor-subpanel { min-width: 0; }
+.ficha-equipo .monitor-subpanel[hidden] { display: none; }
 
-/* Rejilla de tarjetas */
+/* Contenedores: una columna de tarjetas anchas; los pares son 2 columnas iguales */
 .ficha-equipo .monitor-tarjetas {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  gap: 12px;
-  align-items: start;
+  gap: var(--mon-gap);
+  min-width: 0;
 }
 
+.ficha-equipo .monitor-par {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mon-gap);
+  align-items: stretch;
+}
+
+.ficha-equipo .monitor-par:empty { display: none; }
+
+/* Si el número de tarjetas es impar, la última ocupa todo el ancho: nunca queda un hueco */
+.ficha-equipo .monitor-par > .monitor-tarjeta:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+/* Tarjeta */
 .ficha-equipo .monitor-tarjeta {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   border: 1px solid var(--bd);
   border-radius: 11px;
@@ -3379,14 +3403,13 @@ header.app-header.dashboard-topbar {
   overflow: hidden;
 }
 
-.ficha-equipo .monitor-tarjeta.ancha { grid-column: 1 / -1; }
-
 .ficha-equipo .monitor-tarjeta > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 14px;
+  min-height: 42px;
+  padding: 0 16px;
   border-bottom: 1px solid var(--bd);
   background: var(--bg);
 }
@@ -3399,59 +3422,128 @@ header.app-header.dashboard-topbar {
 }
 
 .ficha-equipo .monitor-tarjeta-cuenta {
-  min-width: 20px;
-  padding: 1px 7px;
+  min-width: 22px;
+  padding: 1px 8px;
   border-radius: var(--radius-pill);
   background: var(--brand-s);
   color: var(--brand-t);
   font-size: 11px;
   font-weight: 700;
+  line-height: 1.5;
   text-align: center;
 }
 
-.ficha-equipo .monitor-tarjeta-cuerpo { padding: 12px 14px; }
+.ficha-equipo .monitor-tarjeta-cuerpo { flex: 1; padding: 6px 16px 10px; }
 
+/* Campos: filas etiqueta | valor con ancho de etiqueta fijo para que todo quede alineado */
 .ficha-equipo .monitor-tarjeta .monitor-campos {
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 12px 18px;
+  display: grid;
+  grid-template-columns: 1fr;
+  column-gap: 32px;
+  margin: 0;
 }
+
+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ficha-equipo .monitor-tarjeta.una .monitor-campos { grid-template-columns: 1fr; }
+
+.ficha-equipo .monitor-tarjeta .monitor-campo {
+  display: grid;
+  grid-template-columns: minmax(110px, 40%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 14px;
+  min-height: 40px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--bd);
+}
+
+.ficha-equipo .monitor-tarjeta .monitor-campo dt { margin: 0; color: var(--mut); font-size: 12px; }
+.ficha-equipo .monitor-tarjeta .monitor-campo dd { margin: 0; color: var(--heading); font-size: 13px; overflow-wrap: anywhere; }
+.ficha-equipo .monitor-tarjeta .monitor-campo dd small { display: block; margin-top: 3px; color: var(--mut); font-size: 11px; font-weight: 400; }
+
+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-campos > .monitor-campo:last-child,
+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos > .monitor-campo:nth-last-child(-n+2):nth-child(odd),
+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
+
+/* Listas (discos, RAM, volúmenes): elementos en 2 columnas iguales, cada uno en su caja */
+.ficha-equipo .monitor-tarjeta .monitor-lista {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  padding: 10px 0 4px;
+}
+
+.ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 .ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
-  padding: 0 0 12px;
-  margin-bottom: 12px;
-}
-
-.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child {
-  padding-bottom: 0;
-  margin-bottom: 0;
-}
-
-/* Alertas como tarjeta con acento lateral */
-.ficha-equipo .monitor-alertas.monitor-tarjeta {
-  padding: 0;
-  border-left: 3px solid var(--ok);
-}
-
-.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { border-left-color: var(--wa); }
-.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { border-left-color: var(--er); }
-
-.ficha-equipo .monitor-alertas.monitor-tarjeta > p,
-.ficha-equipo .monitor-alertas.monitor-tarjeta > ul {
+  grid-template-columns: 1fr;
+  align-content: start;
   margin: 0;
-  padding: 12px 14px;
+  padding: 2px 14px;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+  background: var(--bg);
 }
 
-.ficha-equipo .monitor-alertas.monitor-tarjeta > ul { list-style: none; display: grid; gap: 10px; }
+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
 
-/* Eventos: sin borde superior heredado de la antigua "zona" */
+/* En tarjetas pequeñas (pares) los elementos van apilados y sin caja doble */
+.ficha-equipo .monitor-par .monitor-lista > .monitor-campos { padding: 0; border: 0; background: transparent; }
+.ficha-equipo .monitor-par .monitor-lista { gap: 0; padding: 0; }
+
+/* Alertas */
+.ficha-equipo .monitor-alertas.monitor-tarjeta {
+  --acento: var(--ok);
+  padding: 0;
+  border-color: var(--bd);
+  background: var(--card);
+  box-shadow: inset 3px 0 0 var(--acento), var(--sh);
+}
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { --acento: var(--wa); }
+.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { --acento: var(--er); }
+.ficha-equipo .monitor-alertas.monitor-tarjeta > header { background: var(--bg); }
+.ficha-equipo .monitor-alertas.monitor-tarjeta > p { margin: 0; padding: 14px 16px; }
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 16px;
+  list-style: none;
+}
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li {
+  display: grid;
+  gap: 2px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--bd);
+}
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li:last-child { border-bottom: 0; }
+
+/* Errores de lectura dentro de la tarjeta del agente */
+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-errores,
+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-sin-errores,
+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-errores-vacios {
+  display: block;
+  margin: 12px 0 4px;
+  font-size: 12px;
+}
+
+/* Eventos */
 .ficha-equipo .monitor-subpanel.monitor-zona-eventos { padding: 0; border: 0; }
-.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: 12px; }
+.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: var(--mon-gap); }
 
 @media (max-width: 900px) {
   .ficha-equipo .monitor-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ficha-equipo .monitor-par,
+  .ficha-equipo .monitor-tarjeta.ancha .monitor-campos,
+  .ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
-  .ficha-equipo .monitor-kpis { grid-template-columns: minmax(0, 1fr); }
-  .ficha-equipo .monitor-subtabs > button { padding: 6px 11px; }
+  .ficha-equipo .monitor-kpi { min-height: 74px; padding: 10px 11px 10px 13px; }
+  .ficha-equipo .monitor-kpi strong { font-size: 14px; }
+  .ficha-equipo .monitor-tarjeta .monitor-campo { grid-template-columns: 1fr; gap: 2px; }
 }
