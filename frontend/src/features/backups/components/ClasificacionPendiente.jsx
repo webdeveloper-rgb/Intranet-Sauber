@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { SEVERIDAD } from '../../../shared/lib/logic';
 
 const TIPOS = [
   ['OK', 'OK'],
@@ -15,31 +14,22 @@ const NIVELES_ERROR = [
 ];
 
 const claveGrupo = (c) => [
-  c.software || '',
-  c.codigo || '',
-  c.resultado_original || '',
-  c.desc_error || '',
-  c.clasificacion_evidencia || '',
-  c.maquina_virtual || '',
-  c.tarea || '',
+  c.software ?? '',
+  c.codigo ?? '',
+  c.desc_error ?? '',
 ].join('\u001f');
 
 const grupoPayload = (g) => ({
-  software: g.software || '',
-  codigo: g.codigo || '',
-  severidad: g.severidad || 'normal',
-  resultado_original: g.resultado_original || '',
-  desc_error: g.desc_error || '',
-  clasificacion_evidencia: g.clasificacion_evidencia || '',
-  maquina_virtual: g.maquina_virtual || '',
-  tarea: g.tarea || '',
+  software: g.software ?? '',
+  codigo: g.codigo ?? '',
+  desc_error: g.desc_error ?? '',
 });
 
 function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
   const [estado, setEstado] = useState('ERROR');
-  const [severidad, setSeveridad] = useState(grupo.severidad || 'normal');
-  const [codigo, setCodigo] = useState(grupo.codigo || '');
-  const [descripcion, setDescripcion] = useState(grupo.desc_error || grupo.clasificacion_evidencia || '');
+  const [severidad, setSeveridad] = useState(grupo.severidades.size === 1 ? [...grupo.severidades][0] : 'normal');
+  const [codigo, setCodigo] = useState(grupo.codigo ?? '');
+  const [descripcion, setDescripcion] = useState(grupo.desc_error ?? '');
   const [ocupado, setOcupado] = useState(false);
   const enviar = async () => {
     setOcupado(true);
@@ -55,19 +45,23 @@ function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
     <div className="clasificacion-error">
       <div className="clasificacion-meta">
         <span className="clasificacion-status">Pendiente de clasificación</span>
-        {grupo.prioridad && <span className="clasificacion-priority">{grupo.prioridad}</span>}
         {grupo.fecha && <time dateTime={String(grupo.fecha).replace(' ', 'T')}>Último registro: {grupo.fecha}</time>}
         <span>{grupo.total} copia{grupo.total === 1 ? '' : 's'}</span>
         <span>{grupo.equipos.size} equipo{grupo.equipos.size === 1 ? '' : 's'}</span>
+        <span>{grupo.tareas.size} tarea{grupo.tareas.size === 1 ? '' : 's'}</span>
+        <span>{grupo.vms.size} VM{grupo.vms.size === 1 ? '' : 's'}</span>
         <span>{grupo.software || 'Software no indicado'}</span>
-        {grupo.maquina_virtual && <span>VM: {grupo.maquina_virtual}</span>}
-        {grupo.tarea && <span>Tarea: {grupo.tarea}</span>}
+        <span>Código: {grupo.codigo || 'sin código'}</span>
       </div>
-      <strong>{grupo.desc_error || grupo.clasificacion_evidencia || 'Error sin descripción'}</strong>
-      {grupo.clasificacion_evidencia && grupo.clasificacion_evidencia !== grupo.desc_error && <small>{grupo.clasificacion_evidencia}</small>}
+      <strong>{grupo.desc_error || 'Error sin descripción'}</strong>
+      {grupo.evidencias.size === 1
+        ? <small>Evidencia registrada: {[...grupo.evidencias][0]}</small>
+        : grupo.evidencias.size > 1
+          ? <small>{grupo.evidencias.size} evidencias distintas en el grupo; no hay una única evidencia representativa</small>
+          : null}
       {onNavigate && <button className="clasificacion-historial" type="button"
         onClick={() => onNavigate(grupo.copiaId ? `/copias/${grupo.copiaId}` : '/copias?filtro=inc')}>
-        Ver en historial ↗
+        Abrir una copia del grupo en historial ↗
       </button>}
     </div>
     <div className="clasificacion-divider" />
@@ -109,7 +103,11 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
       const actual = mapa.get(key);
       if (actual) {
         actual.total += 1;
-        actual.equipos.add(c.equipo);
+        if (c.equipo) actual.equipos.add(c.equipo);
+        if (c.tarea) actual.tareas.add(c.tarea);
+        if (c.maquina_virtual) actual.vms.add(c.maquina_virtual);
+        if (c.clasificacion_evidencia) actual.evidencias.add(c.clasificacion_evidencia);
+        if (c.severidad) actual.severidades.add(c.severidad);
         if (String(c.fecha) > String(actual.fecha)) {
           actual.fecha = c.fecha;
           actual.copiaId = c.id;
@@ -117,12 +115,15 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
         return;
       }
       mapa.set(key, {
-        ...grupoPayload(c),
-        prioridad: SEVERIDAD[c.severidad] || '',
+        ...c,
         copiaId: c.id,
         fecha: c.fecha,
         total: 1,
-        equipos: new Set([c.equipo]),
+        equipos: new Set(c.equipo ? [c.equipo] : []),
+        tareas: new Set(c.tarea ? [c.tarea] : []),
+        vms: new Set(c.maquina_virtual ? [c.maquina_virtual] : []),
+        evidencias: new Set(c.clasificacion_evidencia ? [c.clasificacion_evidencia] : []),
+        severidades: new Set(c.severidad ? [c.severidad] : []),
       });
     });
     return [...mapa.values()].sort((a, b) => b.total - a.total || String(b.fecha).localeCompare(String(a.fecha)));

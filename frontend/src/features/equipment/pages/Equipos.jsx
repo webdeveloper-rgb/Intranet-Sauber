@@ -152,13 +152,9 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
       count={filtroNoDisponible ? 'Estado de monitoreo no disponible' : datos ? `${filas.length} de ${datos.filter((e) => esServidores ? e.tipo === 'servidor' : e.tipo !== 'servidor').length} ${esServidores ? 'servidores' : 'equipos'}` : `Esperando ${esServidores ? 'servidores' : 'equipos'}`}
       activeFilters={activos} onRemoveFilter={(key) => actualizar({ [key]: '' })} onClear={limpiar} />
     {cargando && !datos && <Skeleton lines={6} height={18} />}
-    {!cargando && filas.length === 0 && (
-      <EmptyState icon="🔍" title={`Sin ${esServidores ? 'servidores' : 'equipos'} con estos filtros`}
-        description="Prueba a limpiar los filtros o cambiar la búsqueda."
-        actionLabel="Limpiar filtros" onAction={limpiar} />
-    )}
-    {(!cargando || datos) && <div className="dashboard-panel equipos-listado">
-      <div className="equipos-table-wrap"><table className="equipos-table"><thead><tr>
+    {datos && <div className="dashboard-panel equipos-listado">
+      {filas.length ? <>
+        <div className="equipos-table-wrap"><table className="equipos-table"><thead><tr>
         <th>Equipo / tipo</th><th>Cliente</th><th>Estado de copias</th><th>Último informe del agente</th><th>Atención</th><th><span className="sr-only">Acciones</span></th>
       </tr></thead><tbody>{pagina.items.map((e) => {
         const path = `/clientes/${e.cliente_id || 'sin-asignar'}/equipos/${e.id}`;
@@ -184,9 +180,19 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
             {Number(e.errores_pendientes) > 0 && !e.critico && <span className="queue-badge error">Revisar fallos de copia</span>}
           </div></td><td data-label="Acciones"><a className="equipos-open" href={rutaHref(path)} onClick={(event) => abrir(event, path)} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a>{!e.cliente_id && <a className="equipos-open equipos-assign" href={rutaHref(`/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} onClick={(event) => abrir(event, `/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} aria-label={`Asignar cliente a ${e.nombre}`}>Asignar cliente</a>}</td></tr>;
       })}</tbody></table></div>
-      {!filas.length && <div className="empty-state" role="status">{filtroNoDisponible ? 'No se puede aplicar este filtro hasta recuperar los estados de monitoreo.' : !datos ? cargando ? `Cargando ${esServidores ? 'servidores' : 'equipos'}…` : `No se pudieron cargar los ${esServidores ? 'servidores' : 'equipos'}.` : datos.length ? `No hay ${esServidores ? 'servidores' : 'equipos'} que coincidan con los filtros.` : `Todavía no hay ${esServidores ? 'servidores' : 'equipos'} registrados.`}</div>}
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta={esServidores ? 'servidores' : 'equipos'} />
       <p className="dashboard-queue-note">Las fechas corresponden a los últimos datos recibidos. La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no hay historial, no un fallo confirmado.</p>
+      </> : filtroNoDisponible ? <EmptyState className="equipos-listado-empty"
+        title="Estado de monitorización no disponible"
+        description="No se pueden aplicar estos filtros hasta recuperar los datos de monitorización."
+        actionLabel="Limpiar filtros" onAction={limpiar} />
+        : !inventario.length ? <EmptyState className="equipos-listado-empty"
+          title={`Todavía no hay ${esServidores ? 'servidores' : 'equipos'} registrados`}
+          description="Este inventario todavía no contiene registros." />
+          : <EmptyState className="equipos-listado-empty"
+            title={`Sin ${esServidores ? 'servidores' : 'equipos'} con estos filtros`}
+            description={`0 de ${totalInventario} ${esServidores ? 'servidores' : 'equipos'}. Prueba a ajustar la búsqueda o limpiar los filtros activos.`}
+            actionLabel="Limpiar filtros" onAction={limpiar} />}
     </div>}
   </section>;
 }

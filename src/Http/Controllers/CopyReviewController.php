@@ -12,20 +12,14 @@ final class CopyReviewController
         $fields = [
             'software' => 80,
             'codigo' => 40,
-            'resultado_original' => 24,
             'desc_error' => 500,
-            'clasificacion_evidencia' => 600,
         ];
         $where = ['estado=\'REVISION\''];
         $params = [];
         foreach ($fields as $field => $max) {
-            $where[] = "COALESCE({$field}, '') = ?";
+            $where[] = "BINARY COALESCE({$field}, '') = BINARY ?";
             $params[] = txt($group[$field] ?? '', $max);
         }
-        $where[] = "COALESCE(maquina_virtual, '') = ?";
-        $params[] = txt($group['maquina_virtual'] ?? '', 200);
-        $where[] = "COALESCE(tarea, '') = ?";
-        $params[] = txt($group['tarea'] ?? '', 200);
         return [implode(' AND ', $where), $params];
     }
 
