@@ -158,9 +158,7 @@ function copias_sin_recibir_cache(PDO $pdo): array
     if (is_string($payload)) {
         $cached = json_decode($payload, true);
         if (is_array($cached)) {
-            $fresh = copias_sin_recibir($pdo);
-            copias_sin_recibir_registrar($pdo, $fresh, true);
-            return $fresh;
+            return $cached;
         }
     }
 
@@ -173,4 +171,10 @@ function copias_sin_recibir_cache(PDO $pdo): array
     $st = $pdo->prepare('REPLACE INTO panel_cache (cache_key,payload,expires_at) VALUES (?,?,DATE_ADD(NOW(), INTERVAL 60 SECOND))');
     $st->execute([$key, $payload]);
     return $rows;
+}
+
+function copias_sin_recibir_cache_invalidar(PDO $pdo): void
+{
+    $key = hash('sha256', 'copias_sin_recibir:v6');
+    $pdo->prepare('DELETE FROM panel_cache WHERE cache_key=?')->execute([$key]);
 }

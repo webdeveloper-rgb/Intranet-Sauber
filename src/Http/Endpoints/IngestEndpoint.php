@@ -9,6 +9,7 @@ define('SIN_SESION', true);
 require __DIR__ . '/../../bootstrap.php';
 require __DIR__ . '/../../Equipment/EquipmentService.php';
 require __DIR__ . '/../../Security/ApiTokens.php';
+require_once __DIR__ . '/../../Backup/CopyRepository.php';
 require_once __DIR__ . '/../../Backup/IngestionService.php';
 require __DIR__ . '/../JsonResponse.php';
 
@@ -104,6 +105,10 @@ try {
                 'referencia' => $referencia,
             ];
         }
+    }
+
+    if ($nuevos > 0) {
+        copias_sin_recibir_cache_invalidar($pdo);
     }
 
     // Registro de la última recepción (lo muestra la pantalla de equipos)

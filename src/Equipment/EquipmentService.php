@@ -313,6 +313,7 @@ function equipos_guardar_dias_copia(int $equipoId, $dias): void
             throw new ApiError('Equipo no encontrado');
     }
     try {
+        copias_sin_recibir_cache_invalidar($pdo);
         copias_sin_recibir_cache($pdo);
     } catch (Throwable $e) {
     }
