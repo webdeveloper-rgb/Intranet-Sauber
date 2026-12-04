@@ -1,7 +1,7 @@
 /**
  * Dialogo o panel con informacion completa de una copia y sus acciones de revision.
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Tag from './Tag';
 import Revision from './Revision';
 import Seguimiento from './Seguimiento';
@@ -17,6 +17,7 @@ const ETIQUETA_FUENTE = {
   vmx_reglas: 'Reglas VM Explorer (n8n)',
   n8n_ai: 'IA (n8n)',
   n8n_ai_gpt4o_mini: 'IA gpt-4o-mini (n8n)',
+  n8n_tag_conflict: 'Marcador OK y clasificación IA en conflicto',
   n8n_tag_fallback: 'TAG del asunto (respaldo n8n)',
   'sistema:copias-esperadas': 'Control de copias esperadas',
   api_directa: 'API directa',
@@ -29,15 +30,26 @@ function formatoFuente(fuente) {
 
 export default function Detalle({
   c, onClose, modo = 'drawer', manejarEscape = true,
-  onRevisar = null, onReabrir = null, onSeg = null, onNote = null,
+  onRevisar = null, onReabrir = null, onMarcarOk = null, onSeg = null, onNote = null,
   onAbrirEquipo = null,
 }) {
+  const [confirmacionOk, setConfirmacionOk] = useState(false);
+  const [marcandoOk, setMarcandoOk] = useState(false);
   useEffect(() => {
     if (!manejarEscape) return undefined;
     const k = (e) => e.key === 'Escape' && onClose();
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [onClose, manejarEscape]);
+
+  const marcarComoOk = async () => {
+    setMarcandoOk(true);
+    try {
+      if (await onMarcarOk(c.id)) setConfirmacionOk(false);
+    } finally {
+      setMarcandoOk(false);
+    }
+  };
 
   return (
     <>
@@ -65,8 +77,25 @@ export default function Detalle({
           <Campo t="Reintentos" v={c.intentos} />
           <Campo t="Revisado por" v={c.revisado ? `${c.revisado_por || 'Usuario'}${c.revisado_fecha ? ` · ${c.revisado_fecha}` : ''}` : null} />
         </dl>
+        {c.estado === 'ERROR' && c.codigo !== 'SIN_COPIA' && onMarcarOk && (
+          <div className="detalle-marcar-ok" aria-live="polite">
+            {confirmacionOk ? <>
+              <p>Confirma que esta ejecución terminó correctamente. La evidencia original se conservará en el historial.</p>
+              <div className="detalle-marcar-ok__acciones">
+                <button className="btn" type="button" disabled={marcandoOk} onClick={marcarComoOk}>
+                  {marcandoOk ? 'Guardando…' : 'Confirmar OK'}
+                </button>
+                <button className="btn sec" type="button" disabled={marcandoOk} onClick={() => setConfirmacionOk(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </> : <button className="btn sec" type="button" onClick={() => setConfirmacionOk(true)}>
+              Marcar como OK
+            </button>}
+          </div>
+        )}
         {c.estado === 'ERROR' && c.codigo !== 'SIN_COPIA' && !(onRevisar && onReabrir) && (
-          <p className="detalle-revision-aviso">El OK de esta copia se marca en la ficha del equipo.</p>
+          !onMarcarOk && <p className="detalle-revision-aviso">El OK de esta copia se marca en la ficha del equipo.</p>
         )}
         {Boolean(c.equipo_id) && onAbrirEquipo && <div className="detalle-acciones">
           <button className="btn sec" type="button" onClick={() => onAbrirEquipo(c)}>

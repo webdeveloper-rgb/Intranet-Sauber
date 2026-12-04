@@ -327,7 +327,8 @@ export default function App() {
           <div className="drawer-overlay" onClick={cerrar} />
           <aside className="drawer-panel abierto" aria-label="Detalle de la copia">
             <button className="drawer-close" type="button" onClick={cerrar} aria-label="Cerrar">✕</button>
-            <Detalle c={cur} modo="drawer" manejarEscape={false} onClose={cerrar} onAbrirEquipo={abrirEquipoDeCopia} />
+            <Detalle c={cur} modo="drawer" manejarEscape={false} onClose={cerrar}
+              onMarcarOk={copias.marcarOk} onAbrirEquipo={abrirEquipoDeCopia} />
           </aside>
         </>
       )}

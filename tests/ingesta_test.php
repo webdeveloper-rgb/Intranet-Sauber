@@ -79,6 +79,24 @@ $same('RUNNING', ingesta_normalizar(ingesta_adaptar($baseAviso + ['resultado' =>
 $same('OK', ingesta_normalizar(ingesta_adaptar($baseAviso + ['resultado' => 'CORRECTA']))['estado'], 'copia correcta confirmada');
 $same('REVISION', ingesta_normalizar(ingesta_adaptar($baseAviso + ['resultado' => 'DESCONOCIDO']))['estado'], 'resultado sin clasificar pasa a revision');
 
+$conflictoOk = ingesta_normalizar(ingesta_adaptar(array_merge($baseAviso, [
+    'asunto' => '[Success] ACME - SRV-ARCHIVO - Backup diario',
+    'tag' => 'OK',
+    'tag_origen' => 'asunto',
+    'resultado' => 'FALLO_GRAVE',
+])));
+$same('REVISION', $conflictoOk['estado'], 'un TAG de éxito explícito impide confirmar un fallo contradictorio');
+$same('FALLO_GRAVE', $conflictoOk['resultado_original'], 'se conserva el resultado original contradictorio');
+$same('n8n_tag_conflict', $conflictoOk['clasificacion_fuente'], 'el conflicto queda identificado para revisión');
+$same(true, str_contains($conflictoOk['desc_error'], 'asunto indica una copia correcta'), 'se explica el conflicto de clasificación');
+$tagAccidental = ingesta_normalizar(ingesta_adaptar(array_merge($baseAviso, [
+    'asunto' => 'Backup status OK? Acronis report',
+    'tag' => 'OK',
+    'tag_origen' => 'asunto',
+    'resultado' => 'FALLO_GRAVE',
+])));
+$same('ERROR', $tagAccidental['estado'], 'un OK sin marcador explícito no altera una clasificación de fallo');
+
 $same('SRV-DATOS', ingesta_limpiar_hostname('SRV-DATOS.empresa.local'), 'limpia sufijo .local en hostname');
 $same('192.168.1.10', ingesta_limpiar_hostname('192.168.1.10'), 'conserva IPv4 intacta');
 $same('srvsql01', ingesta_normalizar_clave_equipo('SRV-SQL_01.empresa.local'), 'normaliza clave de equipo');

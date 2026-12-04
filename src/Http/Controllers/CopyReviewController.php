@@ -122,7 +122,7 @@ final class CopyReviewController
 
     public static function handle(string $action, array $input, array $user): bool
     {
-        if (!in_array($action, ['revisar', 'reabrir', 'seguimiento', 'nota', 'clasificar_revision'], true)) {
+        if (!in_array($action, ['revisar', 'reabrir', 'seguimiento', 'nota', 'clasificar_revision', 'marcar_ok'], true)) {
             return false;
         }
 
@@ -138,6 +138,23 @@ final class CopyReviewController
         $updatedIds = [];
 
         switch ($action) {
+            case 'marcar_ok':
+                if ($copy['estado'] !== 'ERROR' || ($copy['codigo'] ?? null) === 'SIN_COPIA') {
+                    fail('Solo se pueden marcar como OK copias clasificadas como error.');
+                }
+                $usuario = txt($user['usuario'] ?? 'Usuario', 50);
+                $fuente = txt('manual:' . $usuario, 40);
+                $update = db()->prepare("UPDATE copias SET estado='OK', severidad='normal', codigo=NULL, desc_error='',
+                    clasificacion_fuente=?, revisado=1, revisado_por=?, revisado_fecha=NOW(),
+                    revision_desc='Clasificación corregida manualmente: copia confirmada como correcta.',
+                    seg='cerrado', recordar=NULL
+                    WHERE id=? AND estado='ERROR' AND (codigo IS NULL OR codigo <> 'SIN_COPIA')");
+                $update->execute([$fuente, $usuario, $id]);
+                if ($update->rowCount() !== 1) {
+                    fail('La copia cambió mientras la revisabas. Actualiza la lista.', 409);
+                }
+                break;
+
             case 'revisar':
                 if ($copy['estado'] !== 'ERROR') {
                     fail('Solo se pueden revisar copias con error');

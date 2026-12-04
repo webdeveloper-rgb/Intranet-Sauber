@@ -80,6 +80,7 @@ export function useCopias(desde = '', hasta = '', enabled = true) {
     data, cargando, fallo, truncado, cargar,
     revisar: (id, desc) => run('revisar', { id, desc }),
     reabrir: (id) => run('reabrir', { id }),
+    marcarOk: (id) => run('marcar_ok', { id }),
     seguimiento: (id, campos) => run('seguimiento', { id, ...campos }),
     nota: (id, texto) => run('nota', { id, texto }),
     clasificarRevision,

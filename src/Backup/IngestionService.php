@@ -401,10 +401,21 @@ function ingesta_adaptar($it)
         return $it;
 
     $res = strtoupper(trim((string) ($it['resultado'] ?? '')));
+    $resultadoOriginal = $res;
     $asunto = trim((string) preg_replace('/\s+/u', ' ', (string) ($it['asunto'] ?? '')));
     $cliente = trim((string) ($it['cliente'] ?? ''));
     if (strcasecmp($cliente, 'SIN_CLIENTE') === 0)
         $cliente = '';
+
+    $tag = strtoupper(trim((string) ($it['tag'] ?? '')));
+    $tagOrigen = strtolower(trim((string) ($it['tag_origen'] ?? '')));
+    $okExplicitoEnAsunto = preg_match('/\[\s*(?:OK|SUCCESS|CORRECT[OA]|EXITO|ÉXITO)\s*\]/iu', $asunto) === 1
+        || preg_match('/^\s*(?:OK|SUCCESS|CORRECT[OA]|EXITO|ÉXITO)(?=\s*[-:|])/iu', $asunto) === 1;
+    $conflictoOk = $tag === 'OK' && $tagOrigen === 'asunto' && $okExplicitoEnAsunto
+        && in_array($res, ['FALLO_LEVE', 'FALLO_GRAVE'], true);
+    if ($conflictoOk) {
+        $res = 'REVISION';
+    }
 
     // Solo un fallo confirmado es ERROR. Resultados leves, contradictorios o desconocidos
     // se conservan como REVISION para no generar falsos fallos ni perder evidencia.
@@ -447,6 +458,10 @@ function ingesta_adaptar($it)
     }
 
     $motivo = trim((string) preg_replace('/\s+/u', ' ', (string) ($it['motivo'] ?? '')));
+    if ($conflictoOk) {
+        $motivo = 'El asunto indica una copia correcta, pero la IA clasificó un fallo'
+            . ($motivo !== '' ? ': ' . $motivo : '. Revisa el correo antes de confirmar el estado.');
+    }
     $desc = $estado !== 'OK' ? ($motivo !== '' ? $motivo : $etiqueta . ': ' . $asunto) : null;
 
     return [
@@ -463,8 +478,9 @@ function ingesta_adaptar($it)
         'desc_error' => $desc,
         'clasificacion_motivo' => $motivo,
         'clasificacion_evidencia' => (string) ($it['evidencia'] ?? ''),
-        'resultado_original' => $res,
-        'clasificacion_fuente' => ingesta_texto($it['clasificacion_fuente'] ?? null, 40) ?? 'n8n_ai',
+        'resultado_original' => $resultadoOriginal,
+        'clasificacion_fuente' => $conflictoOk ? 'n8n_tag_conflict'
+            : (ingesta_texto($it['clasificacion_fuente'] ?? null, 40) ?? 'n8n_ai'),
         'tipo_equipo' => $it['tipo_equipo'] ?? null,
         'codigo' => $it['codigo'] ?? null,
         'destino' => $it['destino'] ?? null,

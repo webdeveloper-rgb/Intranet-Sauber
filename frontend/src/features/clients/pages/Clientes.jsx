@@ -442,6 +442,7 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
   const accionesCopia = {
     revisar: (id, desc) => ejecutarAccionCopia('revisar', { id, desc }),
     reabrir: (id) => ejecutarAccionCopia('reabrir', { id }),
+    marcarOk: (id) => ejecutarAccionCopia('marcar_ok', { id }),
     seguimiento: (id, campos) => ejecutarAccionCopia('seguimiento', { id, ...campos }),
     nota: (id, texto) => ejecutarAccionCopia('nota', { id, texto }),
   };
@@ -767,7 +768,8 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     </section>
     {copiaSeleccionada && <Detalle modo="dialog" c={copiaSeleccionada}
       onClose={cerrarDetalleCopia} onRevisar={accionesCopia.revisar}
-      onReabrir={accionesCopia.reabrir} onSeg={accionesCopia.seguimiento} onNote={accionesCopia.nota}
+      onReabrir={accionesCopia.reabrir} onMarcarOk={accionesCopia.marcarOk}
+      onSeg={accionesCopia.seguimiento} onNote={accionesCopia.nota}
       onAbrirEquipo={equipoAbierto ? null : (copia) => {
         setCopiaSeleccionada(null);
         const cliente = copia.cliente_id || clienteAbierto || 'sin-asignar';
