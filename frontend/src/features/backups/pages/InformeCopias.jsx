@@ -13,7 +13,11 @@ const fechaInicial = () => {
   date.setDate(date.getDate() - 30);
   return fechaLocal(date);
 };
-const fuenteEtiqueta = (fuente) => fuente === 'legacy' ? 'Dato histórico (clasificación anterior)' : fuente || 'Sin registrar';
+const fuenteEtiqueta = (fuente) => {
+  if (fuente === 'legacy') return 'Dato histórico (clasificación anterior)';
+  if (typeof fuente === 'string' && fuente.startsWith('regla_global:')) return 'Regla global';
+  return fuente || 'Sin registrar';
+};
 
 export default function InformeCopias({ onNavigate }) {
   const [desde, setDesde] = useState(fechaInicial);
@@ -73,12 +77,12 @@ export default function InformeCopias({ onNavigate }) {
       doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(91, 105, 119); doc.text(filtros, 62, 29);
       doc.setTextColor(65, 79, 94); doc.setFontSize(10); doc.text(`${rows.length.toLocaleString('es-ES')} registros`, 14, 48);
       doc.text(`Generado: ${new Date().toLocaleString('es-ES')}`, ancho - 14, 48, { align: 'right' });
-      autoTable(doc, { startY: 54, head: [['Fecha', 'Cliente', 'Equipo', 'Software', 'Estado', 'Detalle', 'Código', 'Destino']],
+      autoTable(doc, { startY: 54, head: [['Fecha', 'Cliente', 'Equipo', 'Software', 'Estado', 'Detalle', 'Código', 'Fuente', 'Destino']],
         body: rows.map((item) => [item.fecha, item.cliente, item.equipo, item.software || '—', etiquetaEstado(item),
-          item.desc_error || item.clasificacion_evidencia || '—', item.codigo || '—', item.destino || '—']),
+          item.desc_error || item.clasificacion_evidencia || '—', item.codigo || '—', fuenteEtiqueta(item.clasificacion_fuente), item.destino || '—']),
         styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2.3, overflow: 'linebreak', valign: 'top' },
         headStyles: { fillColor: [242, 246, 249], textColor: [65, 79, 94] }, alternateRowStyles: { fillColor: [248, 250, 252] },
-        columnStyles: { 0: { cellWidth: 26 }, 1: { cellWidth: 32 }, 2: { cellWidth: 32 }, 3: { cellWidth: 23 }, 4: { cellWidth: 25 }, 5: { cellWidth: 'auto' }, 6: { cellWidth: 25 }, 7: { cellWidth: 28 } },
+        columnStyles: { 0: { cellWidth: 26 }, 1: { cellWidth: 32 }, 2: { cellWidth: 32 }, 3: { cellWidth: 23 }, 4: { cellWidth: 25 }, 5: { cellWidth: 'auto' }, 6: { cellWidth: 22 }, 7: { cellWidth: 22 }, 8: { cellWidth: 28 } },
         margin: { left: 10, right: 10, bottom: 15 }, });
       const paginasPdf = doc.internal.getNumberOfPages();
       for (let paginaPdf = 1; paginaPdf <= paginasPdf; paginaPdf += 1) {

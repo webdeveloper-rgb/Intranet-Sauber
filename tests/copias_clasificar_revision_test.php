@@ -39,6 +39,15 @@ final class ClassificationTestStatement extends PDOStatement
         return $this->rows;
     }
 
+    public function fetchColumn(int $column = 0): mixed
+    {
+        if (!$this->rows) {
+            return false;
+        }
+        $row = reset($this->rows);
+        return is_array($row) ? (array_values($row)[$column] ?? false) : $row;
+    }
+
     public function rowCount(): int
     {
         return $this->affected;
@@ -47,24 +56,96 @@ final class ClassificationTestStatement extends PDOStatement
 
 final class ClassificationTestPdo extends PDO
 {
+    private bool $transaction = false;
+
     public function __construct() {}
+
+    public function beginTransaction(): bool
+    {
+        $this->transaction = true;
+        return true;
+    }
+
+    public function commit(): bool
+    {
+        $this->transaction = false;
+        return true;
+    }
+
+    public function rollBack(): bool
+    {
+        $this->transaction = false;
+        return true;
+    }
+
+    public function inTransaction(): bool
+    {
+        return $this->transaction;
+    }
 
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         return new ClassificationTestStatement(static function (array $params) use ($query): array {
-            global $classificationRows;
-            foreach (['software', 'codigo', 'desc_error'] as $field) {
-                if (!str_contains($query, "BINARY COALESCE({$field}, '') = BINARY ?")) {
-                    throw new RuntimeException("La clasificación debe filtrar por {$field}.");
+            global $classificationRows, $classificationRules, $classificationRuleNext;
+            if (str_starts_with($query, 'INSERT INTO clasificacion_reglas')) {
+                foreach ($classificationRules as &$rule) {
+                    if ($rule['firma'] === $params[0]) {
+                        $rule['estado'] = $params[4];
+                        $rule['severidad'] = $params[5];
+                        $rule['codigo_resultado'] = $params[6];
+                        $rule['descripcion_resultado'] = $params[7];
+                        $rule['actualizada_por'] = $params[9];
+                        unset($rule);
+                        return [1, []];
+                    }
                 }
+                unset($rule);
+                $classificationRules[] = [
+                    'id' => $classificationRuleNext++,
+                    'firma' => $params[0],
+                    'software' => $params[1],
+                    'codigo_entrada' => $params[2],
+                    'descripcion_entrada' => $params[3],
+                    'estado' => $params[4],
+                    'severidad' => $params[5],
+                    'codigo_resultado' => $params[6],
+                    'descripcion_resultado' => $params[7],
+                    'creada_por' => $params[8],
+                    'actualizada_por' => $params[9],
+                ];
+                return [1, []];
             }
-            foreach (['tarea', 'maquina_virtual', 'resultado_original', 'clasificacion_evidencia'] as $field) {
-                if (str_contains($query, "BINARY COALESCE({$field}, '') = BINARY ?")) {
-                    throw new RuntimeException("La clasificación no debe separar por {$field}.");
+
+            if (str_starts_with($query, 'SELECT id FROM clasificacion_reglas')) {
+                foreach ($classificationRules as $rule) {
+                    if ($rule['firma'] === $params[0]) {
+                        return [0, [['id' => $rule['id']]]];
+                    }
                 }
+                return [0, []];
+            }
+
+            if (str_starts_with($query, 'DELETE FROM clasificacion_reglas')) {
+                foreach ($classificationRules as $index => $rule) {
+                    if ($rule['id'] === $params[0]) {
+                        array_splice($classificationRules, $index, 1);
+                        return [1, []];
+                    }
+                }
+                return [0, []];
             }
 
             if (str_starts_with($query, 'SELECT id FROM copias')) {
+                foreach (['software', 'codigo', 'desc_error'] as $field) {
+                    if (!str_contains($query, "BINARY COALESCE({$field}, '') = BINARY ?")) {
+                        throw new RuntimeException("La clasificación debe filtrar por {$field}.");
+                    }
+                }
+                foreach (['tarea', 'maquina_virtual', 'resultado_original', 'clasificacion_evidencia'] as $field) {
+                    if (str_contains($query, "BINARY COALESCE({$field}, '') = BINARY ?")) {
+                        throw new RuntimeException("La clasificación no debe separar por {$field}.");
+                    }
+                }
                 $matching = [];
                 foreach ($classificationRows as $row) {
                     if ($row['estado'] === 'REVISION'
@@ -78,6 +159,11 @@ final class ClassificationTestPdo extends PDO
             }
 
             if (str_starts_with($query, 'UPDATE copias SET estado=?')) {
+                foreach (['software', 'codigo', 'desc_error'] as $field) {
+                    if (!str_contains($query, "BINARY COALESCE({$field}, '') = BINARY ?")) {
+                        throw new RuntimeException("La actualización debe filtrar por {$field}.");
+                    }
+                }
                 $filter = array_slice($params, 5);
                 $updated = 0;
                 foreach ($classificationRows as &$row) {
@@ -126,6 +212,8 @@ function out(array $payload): void
 require __DIR__ . '/../src/Http/Controllers/CopyReviewController.php';
 
 $classificationPdo = new ClassificationTestPdo();
+$classificationRules = [];
+$classificationRuleNext = 1;
 $classificationRows = [
     [
         'id' => 1, 'estado' => 'REVISION', 'software' => 'Veeam', 'codigo' => 'E42',
@@ -180,7 +268,7 @@ try {
     throw new RuntimeException('La clasificación no devolvió las copias actualizadas.');
 } catch (ClassificationTestResponse $response) {
     $updated = $response->payload['actualizadas'] ?? [];
-    if ($updated !== [1, 2]) {
+    if ($updated !== [1, 2] || ($response->payload['regla_global']['id'] ?? null) !== 1) {
         throw new RuntimeException('Se deben actualizar solo los pendientes con igual software, código y descripción.');
     }
 }
@@ -192,8 +280,22 @@ if ($classificationRows[0]['estado'] !== 'ERROR'
     || $classificationRows[2]['estado'] !== 'REVISION'
     || $classificationRows[3]['estado'] !== 'REVISION'
     || $classificationRows[4]['estado'] !== 'REVISION'
-    || $classificationRows[5]['estado'] !== 'ERROR') {
+    || $classificationRows[5]['estado'] !== 'ERROR'
+    || $classificationRows[0]['clasificacion_fuente'] !== 'regla_global:1'
+    || count($classificationRules) !== 1
+    || $classificationRules[0]['codigo_entrada'] !== 'E42'
+    || $classificationRules[0]['descripcion_entrada'] !== 'No se pudo conectar al repositorio'
+    || $classificationRules[0]['codigo_resultado'] !== 'REPO_UNREACHABLE') {
     throw new RuntimeException('La clasificación general alteró copias fuera de su firma de error.');
 }
 
-echo "Clasificación agrupada por software, código y descripción correcta.\n";
+try {
+    CopyReviewController::handle('clasificacion_regla_eliminar', ['id' => 1], ['usuario' => 'tecnico']);
+    throw new RuntimeException('La eliminación de regla no devolvió confirmación.');
+} catch (ClassificationTestResponse $response) {
+    if (($response->payload['eliminada'] ?? false) !== true || $classificationRules) {
+        throw new RuntimeException('La regla global no se pudo desactivar.');
+    }
+}
+
+echo "Regla global guardada, aplicada a pendientes y desactivable.\n";

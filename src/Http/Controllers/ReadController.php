@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../../Backup/ClassificationRules.php';
 
 
 function dashboard_inicio_listar(PDO $pdo): array
@@ -125,6 +126,10 @@ final class ReadController
                 'rol' => $user['rol'],
                 'csrf' => csrf_token(),
             ]);
+        }
+
+        if ($action === 'clasificacion_reglas') {
+            out(['reglas' => clasificacion_regla_global_listar(db())]);
         }
 
         if ($action === 'copias_sin_vincular') {

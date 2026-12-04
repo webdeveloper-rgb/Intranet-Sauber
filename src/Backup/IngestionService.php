@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/ClassificationRules.php';
 
 /**
  * Clasifica, adapta, valida y guarda atomicamente los avisos interpretados por n8n.
@@ -588,6 +589,11 @@ function ingesta_guardar(PDO $pdo, array $d): array
                 'cliente' => $existing['cliente'] ?? null,
                 'errores_eliminados' => 0,
             ];
+        }
+
+        $reglaGlobal = clasificacion_regla_global_obtener($pdo, $d);
+        if ($reglaGlobal !== null) {
+            $d = clasificacion_regla_global_aplicar($d, $reglaGlobal);
         }
 
         $matchesById = [];

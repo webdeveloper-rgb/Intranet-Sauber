@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../../Backup/ClassificationRules.php';
 
 
 /**
@@ -31,14 +32,14 @@ final class CopyReviewController
             fail('Clasificación no válida');
         }
 
-        [$where, $params] = self::revisionFilter($group);
-        $idsQuery = db()->prepare("SELECT id FROM copias WHERE {$where}");
-        $idsQuery->execute($params);
-        $ids = array_map('intval', $idsQuery->fetchAll(PDO::FETCH_COLUMN));
-        if (!$ids) {
-            fail('No quedan errores pendientes de clasificación con ese resultado', 404);
+        $group['software'] = txt($group['software'] ?? '', 80);
+        $group['codigo'] = txt($group['codigo'] ?? '', 40);
+        $group['desc_error'] = txt($group['desc_error'] ?? '', 500);
+        if ($group['software'] === '' || ($group['codigo'] === '' && $group['desc_error'] === '')) {
+            fail('Hace falta software y un código o descripción para crear una regla global');
         }
 
+        [$where, $params] = self::revisionFilter($group);
         $code = $state === 'OK' ? '' : txt($input['codigo'] ?? ($group['codigo'] ?? ''), 40);
         $description = $state === 'OK' ? '' : txt($input['desc_error'] ?? ($group['desc_error'] ?? ''), 500);
         $severity = $state === 'ERROR' ? strtolower((string) ($input['severidad'] ?? 'normal')) : 'normal';
@@ -48,13 +49,39 @@ final class CopyReviewController
         if ($state !== 'OK' && $description === '') {
             fail('Indica una descripción para clasificar el error');
         }
-        $source = 'manual:' . $user['usuario'];
-        $update = db()->prepare("UPDATE copias SET estado=?, severidad=?, codigo=?, desc_error=?,
-            clasificacion_fuente=?, revisado=0, revisado_por=NULL, revisado_fecha=NULL,
-            revision_desc=NULL, seg=NULL, recordar=NULL WHERE {$where}");
-        $update->execute(array_merge([$state, $severity, $code !== '' ? $code : null, $description, $source], $params));
+
+        $pdo = db();
+        $pdo->beginTransaction();
+        try {
+            $ruleId = clasificacion_regla_global_guardar($pdo, $group, [
+                'estado' => $state,
+                'severidad' => $severity,
+                'codigo' => $code,
+                'desc_error' => $description,
+            ], txt($user['usuario'] ?? 'Usuario', 50));
+            $idsQuery = $pdo->prepare("SELECT id FROM copias WHERE {$where} FOR UPDATE");
+            $idsQuery->execute($params);
+            $ids = array_map('intval', $idsQuery->fetchAll(PDO::FETCH_COLUMN));
+            if (!$ids) {
+                fail('No quedan errores pendientes de clasificación con ese resultado', 404);
+            }
+
+            $source = 'regla_global:' . $ruleId;
+            $update = $pdo->prepare("UPDATE copias SET estado=?, severidad=?, codigo=?, desc_error=?,
+                clasificacion_fuente=?, revisado=0, revisado_por=NULL, revisado_fecha=NULL,
+                revision_desc=NULL, seg=NULL, recordar=NULL WHERE {$where}");
+            $update->execute(array_merge([$state, $severity, $code !== '' ? $code : null, $description, $source], $params));
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
         out([
             'actualizadas' => $ids,
+            'regla_global' => ['id' => $ruleId],
             'clasificacion' => [
                 'estado' => $state,
                 'severidad' => $severity,
@@ -116,12 +143,24 @@ final class CopyReviewController
 
     public static function handle(string $action, array $input, array $user): bool
     {
-        if (!in_array($action, ['revisar', 'reabrir', 'seguimiento', 'nota', 'clasificar_revision', 'marcar_ok'], true)) {
+        if (!in_array($action, ['revisar', 'reabrir', 'seguimiento', 'nota', 'clasificar_revision', 'clasificacion_regla_eliminar', 'marcar_ok'], true)) {
             return false;
         }
 
         if ($action === 'clasificar_revision') {
             return self::classifyRevisionGroup($input, $user);
+        }
+        if ($action === 'clasificacion_regla_eliminar') {
+            $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
+            if ($id === false || $id < 1) {
+                fail('Regla global no válida');
+            }
+            $delete = db()->prepare('DELETE FROM clasificacion_reglas WHERE id=?');
+            $delete->execute([$id]);
+            if ($delete->rowCount() !== 1) {
+                fail('La regla global ya no existe', 404);
+            }
+            out(['eliminada' => true, 'id' => (int) $id]);
         }
 
         $copy = copia_obtener((int) ($input['id'] ?? 0));

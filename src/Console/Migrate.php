@@ -300,6 +300,26 @@ try {
         }
     };
 
+    $migrations[26] = static function (PDO $pdo): void {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS clasificacion_reglas (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            firma CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+            software VARCHAR(80) NOT NULL,
+            codigo_entrada VARCHAR(40) NOT NULL DEFAULT '',
+            descripcion_entrada VARCHAR(500) NOT NULL DEFAULT '',
+            estado ENUM('OK','ERROR','WARNING','RUNNING') NOT NULL,
+            severidad ENUM('leve','normal','grave','critico') NOT NULL DEFAULT 'normal',
+            codigo_resultado VARCHAR(40) NOT NULL DEFAULT '',
+            descripcion_resultado VARCHAR(500) NOT NULL DEFAULT '',
+            creada_por VARCHAR(50) NOT NULL,
+            actualizada_por VARCHAR(50) NOT NULL,
+            creada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            actualizada_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_clasificacion_reglas_firma (firma),
+            KEY idx_clasificacion_reglas_actualizada (actualizada_en,id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    };
+
     foreach ($migrations as $version => $migration) {
         if ($version <= $current) {
             continue;

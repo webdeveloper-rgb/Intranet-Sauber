@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/../src/Equipment/EquipmentService.php';
 require __DIR__ . '/../src/Backup/CopyRepository.php';
+require_once __DIR__ . '/../src/Backup/IngestionService.php';
 
 // SQLite temporal: adapta solo sintaxis MySQL; se ejecutan los servicios reales.
 final class MergeTestPDO extends PDO
@@ -55,6 +56,8 @@ function fixture(): PDO
         INSERT INTO correo_copias(id,message_key,equipo_id,fecha,estado,software) VALUES(1,'pending-copy',3,'2026-11-19','OK','Iperius');
         CREATE TABLE correo_copias_eliminadas(message_key TEXT PRIMARY KEY,equipo_id INT);
         INSERT INTO correo_copias_eliminadas VALUES('deleted-copy',2);
+        CREATE TABLE clasificacion_reglas(id INTEGER PRIMARY KEY,firma TEXT UNIQUE,software TEXT,codigo_entrada TEXT,descripcion_entrada TEXT,
+          estado TEXT,severidad TEXT,codigo_resultado TEXT,descripcion_resultado TEXT,creada_por TEXT,actualizada_por TEXT);
         CREATE TABLE monitor_eventos(id INTEGER PRIMARY KEY,equipo_id INT REFERENCES equipos(id) ON DELETE CASCADE);
         INSERT INTO monitor_eventos VALUES(1,2);
         CREATE TABLE monitor_backup_activity(id INTEGER PRIMARY KEY,equipo_id INT REFERENCES equipos(id) ON DELETE CASCADE);
@@ -178,4 +181,67 @@ $p->sqliteCreateFunction('DATE_FORMAT',static fn($value,$format) => $value);
 $q = $p->query(SQL_COPIA . " WHERE huella='next-copy'");
 $view = $q->fetch(PDO::FETCH_ASSOC);
 check($view['equipo'] === 'PC-VENTAS' && $view['nombre_recibido'] === 'Alba-PC', 'API muestra nombre del agente y referencia original por separado');
-echo "Combinacion, agentes, nombres de recepcion, vista principal y rollback verificados.\n";
+
+$p = fixture();
+$signature = [
+    'software' => 'Iperius',
+    'codigo' => 'E42',
+    'desc_error' => 'No se pudo conectar al repositorio',
+];
+$p->prepare('INSERT INTO clasificacion_reglas
+    (firma,software,codigo_entrada,descripcion_entrada,estado,severidad,codigo_resultado,descripcion_resultado,creada_por,actualizada_por)
+    VALUES (?,?,?,?,?,?,?,?,?,?)')->execute([
+    clasificacion_regla_global_firma($signature),
+    'Iperius',
+    'E42',
+    'No se pudo conectar al repositorio',
+    'ERROR',
+    'grave',
+    'REPO_UNREACHABLE',
+    'El repositorio no está accesible',
+    'tecnico',
+    'tecnico',
+]);
+$incoming = [
+    'message_key' => 'global-rule-first',
+    'nombre' => 'Alba anterior',
+    'software' => 'Iperius',
+    'sugerido' => null,
+    'tipo' => 'usuario',
+    'programa' => null,
+    'origen' => 'Alba anterior',
+    'fecha' => '2026-11-21',
+    'estado' => 'REVISION',
+    'severidad' => 'normal',
+    'desc_error' => 'No se pudo conectar al repositorio',
+    'codigo' => 'E42',
+    'resultado_original' => 'REVISION',
+    'clasificacion_fuente' => 'n8n_ai',
+    'clasificacion_evidencia' => 'Detalle primera tarea',
+    'tarea' => 'Copia diaria',
+    'maquina_virtual' => 'VM-UNO',
+    'destino' => null,
+    'tamano' => null,
+    'duracion' => null,
+];
+ingesta_guardar($p, $incoming);
+$incoming['message_key'] = 'global-rule-second';
+$incoming['nombre'] = 'PC-SECOND';
+$incoming['tarea'] = 'Copia semanal';
+$incoming['maquina_virtual'] = 'VM-DOS';
+$incoming['clasificacion_evidencia'] = 'Detalle segunda tarea';
+ingesta_guardar($p, $incoming);
+$classified = $p->prepare('SELECT estado,severidad,codigo,desc_error,clasificacion_fuente,resultado_original,clasificacion_evidencia,tarea,maquina_virtual
+    FROM copias WHERE huella=?');
+$classified->execute(['global-rule-first']);
+$first = $classified->fetch(PDO::FETCH_ASSOC);
+$classified->execute(['global-rule-second']);
+$second = $classified->fetch(PDO::FETCH_ASSOC);
+check($first['estado'] === 'ERROR' && $second['estado'] === 'ERROR', 'regla aplicada a nuevas copias de equipos distintos');
+check($first['codigo'] === 'REPO_UNREACHABLE' && $second['codigo'] === 'REPO_UNREACHABLE', 'la regla transforma el código recibido');
+check($first['clasificacion_fuente'] === 'regla_global:1' && $second['clasificacion_fuente'] === 'regla_global:1', 'origen global registrado');
+check($first['resultado_original'] === 'REVISION' && $second['resultado_original'] === 'REVISION', 'resultado original conservado');
+check($first['clasificacion_evidencia'] === 'Detalle primera tarea'
+    && $second['clasificacion_evidencia'] === 'Detalle segunda tarea', 'evidencia original conservada');
+check($first['tarea'] !== $second['tarea'] && $first['maquina_virtual'] !== $second['maquina_virtual'], 'regla independiente de tarea y VM');
+echo "Combinacion, agentes, nombres de recepcion, reglas globales de ingesta y rollback verificados.\n";

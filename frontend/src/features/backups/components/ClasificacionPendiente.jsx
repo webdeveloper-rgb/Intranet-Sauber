@@ -25,7 +25,7 @@ const grupoPayload = (g) => ({
   desc_error: g.desc_error ?? '',
 });
 
-function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
+function GrupoPorClasificar({ grupo, onClasificar, onNavigate, onRuleCreated }) {
   const [estado, setEstado] = useState('ERROR');
   const [severidad, setSeveridad] = useState(grupo.severidades.size === 1 ? [...grupo.severidades][0] : 'normal');
   const [codigo, setCodigo] = useState(grupo.codigo ?? '');
@@ -39,7 +39,8 @@ function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
       codigo: codigo.trim(),
       desc_error: descripcion.trim(),
     });
-    if (!ok) setOcupado(false);
+    if (ok) await onRuleCreated?.();
+    else setOcupado(false);
   };
   return <article className="clasificacion-item">
     <div className="clasificacion-error">
@@ -89,13 +90,13 @@ function GrupoPorClasificar({ grupo, onClasificar, onNavigate }) {
           placeholder={estado === 'OK' ? 'Se limpiará el error' : 'Motivo que quedará en el historial'} />
       </label>
       <button className="btn" type="button" disabled={ocupado || (estado !== 'OK' && !descripcion.trim())} onClick={enviar}>
-        {ocupado ? 'Clasificando...' : 'Aplicar'}
+        {ocupado ? 'Guardando regla y aplicando...' : 'Guardar regla y aplicar'}
       </button>
     </div>
   </article>;
 }
 
-export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar, onNavigate, modo = 'bloque' }) {
+export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar, onNavigate, onRuleCreated, modo = 'bloque' }) {
   const grupos = useMemo(() => {
     const mapa = new Map();
     (copias || []).filter((c) => c.estado === 'REVISION').forEach((c) => {
@@ -130,7 +131,8 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
   }, [copias]);
 
   if (!grupos.length) return null;
-  return <section className={`clasificacion-pendiente${modo === 'pagina' ? ' en-pagina' : ''}`} aria-labelledby="clasificacion-pendiente-titulo">
+  return <section className={`clasificacion-pendiente${modo === 'pagina' ? ' en-pagina' : ''}`}
+    aria-labelledby={modo === 'pagina' ? 'por-clasificar-titulo' : 'clasificacion-pendiente-titulo'}>
     {modo !== 'pagina' && <div className="clasificacion-heading">
       <div>
         <span className="eyebrow">Pendiente</span>
@@ -141,7 +143,7 @@ export default function ClasificacionPendiente({ copias, onClasificar, onFiltrar
     {modo === 'pagina' && <div className="clasificacion-resumen">{grupos.length} grupo{grupos.length === 1 ? '' : 's'} por revisar</div>}
     <div className="clasificacion-lista">
       {grupos.map((grupo) => <GrupoPorClasificar key={claveGrupo(grupo)} grupo={grupo}
-        onClasificar={onClasificar} onNavigate={onNavigate} />)}
+        onClasificar={onClasificar} onNavigate={onNavigate} onRuleCreated={onRuleCreated} />)}
     </div>
   </section>;
 }

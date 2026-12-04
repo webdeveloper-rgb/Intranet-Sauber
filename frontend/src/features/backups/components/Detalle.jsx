@@ -25,6 +25,7 @@ const ETIQUETA_FUENTE = {
 
 function formatoFuente(fuente) {
   if (!fuente) return null;
+  if (typeof fuente === 'string' && fuente.startsWith('regla_global:')) return 'Regla global';
   return ETIQUETA_FUENTE[fuente] || fuente;
 }
 
