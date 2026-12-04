@@ -1,0 +1,518 @@
+diff --git a/frontend/src/features/equipment/components/MonitorDetalle.jsx b/frontend/src/features/equipment/components/MonitorDetalle.jsx
+index 27cb4f5..cd22498 100644
+--- a/frontend/src/features/equipment/components/MonitorDetalle.jsx
++++ b/frontend/src/features/equipment/components/MonitorDetalle.jsx
+@@ -12,19 +12,23 @@ function Campo({ label, value, ayuda }) {
+   return <div className="monitor-campo"><dt>{label}</dt><dd>{value}{ayuda && <small>{ayuda}</small>}</dd></div>;
+ }
+ 
+-function Zona({ titulo, children, className = '' }) {
+-  if (!children) return null;
+-  return <section className={`monitor-zona${className ? ` ${className}` : ''}`}>
+-    <h3>{titulo}</h3>{children}
+-  </section>;
+-}
++const SUBTABS = [['salud', 'Salud'], ['hardware', 'Hardware'], ['software', 'Software'], ['eventos', 'Eventos de Windows']];
+ 
+-function DetalleSecundario({ titulo, children, mostrar = true }) {
++function Tarjeta({ titulo, cuenta, children, ancha = false, mostrar = true }) {
+   if (!mostrar || !children) return null;
+-  return <details className="monitor-desglose">
+-    <summary>{titulo}</summary>
+-    <div className="monitor-desglose-contenido">{children}</div>
+-  </details>;
++  return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}`}>
++    <header><h4>{titulo}</h4>{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</header>
++    <div className="monitor-tarjeta-cuerpo">{children}</div>
++  </article>;
++}
++
++function Indicador({ etiqueta, valor, detalle, tono = 'neutro', onClick }) {
++  const Tag = onClick ? 'button' : 'div';
++  return <Tag className={`monitor-kpi ${tono}`} {...(onClick ? { type: 'button', onClick } : {})}>
++    <span className="monitor-kpi-etiqueta">{etiqueta}</span>
++    <strong>{valor}</strong>
++    {detalle && <small>{detalle}</small>}
++  </Tag>;
+ }
+ 
+ function Lista({ items, render }) {
+@@ -63,6 +67,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+   const [errorPdf, setErrorPdf] = useState('');
+   const [dialogoPdf, setDialogoPdf] = useState(false);
+   const [incluirProgramas, setIncluirProgramas] = useState(false);
++  const [subtab, setSubtab] = useState('salud');
+   const [horaActual, setHoraActual] = useState(() => Date.now());
+   const [copiasEnCurso, setCopiasEnCurso] = useState(datos?.copias_en_curso || []);
+ 
+@@ -90,6 +95,8 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+     setErrorPdf('');
+   }, [equipo.id, modoConfigurado]);
+ 
++  useEffect(() => { setSubtab('salud'); }, [equipo.id]);
++
+   const guardarModoEventos = async () => {
+     setGuardandoModo(true);
+     setErrorModo('');
+@@ -124,14 +131,14 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+ 
+   if (!monitor && cargando) return <div className="monitor-panel monitor-panel-incompleto">
+     <div role="status">Cargando especificaciones de Monitor-Equipos…</div>
+-    {eventos && <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>}
++    {eventos && <section className="monitor-zona monitor-zona-eventos">{eventos}</section>}
+   </div>;
+   if (!monitor && error) return <div className="monitor-panel monitor-panel-incompleto">
+     <div className="errbox" role="alert">No se pudieron cargar las especificaciones: {error}</div>
+-    {eventos && <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>}
++    {eventos && <section className="monitor-zona monitor-zona-eventos">{eventos}</section>}
+   </div>;
+   if (!monitor) return eventos
+-    ? <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>
++    ? <section className="monitor-zona monitor-zona-eventos">{eventos}</section>
+     : null;
+ 
+   const alerts = Array.isArray(datos.alertas) ? datos.alertas
+@@ -164,6 +171,18 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+   const programasDisponibles = Array.isArray(monitor.software?.installedPrograms);
+   const placaDisponible = [monitor.board?.manufacturer, monitor.board?.product,
+     monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].some(Boolean);
++  const nAlertas = alerts?.length ?? null;
++  const hayCritica = alerts?.some((alert) => alert.severidad === 'critical');
++  const eventosCount = Number.isFinite(Number(datos.eventos_windows)) && datos.eventos_windows != null ? Number(datos.eventos_windows) : null;
++  const teclaSubtab = (event, index) => {
++    const destino = event.key === 'ArrowRight' ? (index + 1) % SUBTABS.length
++      : event.key === 'ArrowLeft' ? (index - 1 + SUBTABS.length) % SUBTABS.length
++        : event.key === 'Home' ? 0 : event.key === 'End' ? SUBTABS.length - 1 : null;
++    if (destino == null) return;
++    event.preventDefault();
++    setSubtab(SUBTABS[destino][0]);
++    event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[destino]?.focus();
++  };
+   return <section className="monitor-panel" aria-labelledby="monitor-heading">
+     <div className="monitor-heading">
+       <h3 id="monitor-heading">Informe del agente</h3>
+@@ -194,28 +213,38 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+         <button type="button" className="btn" onClick={descargarPdf}>{incluirProgramas ? 'Descargar 2 PDF' : 'Descargar PDF'}</button>
+       </footer>
+     </aside>}
+-    <Zona titulo="Salud y alertas" className="monitor-zona-salud">
+-      <div className="monitor-salud-resumen">
+-        <section className={`monitor-agent-status monitor-agent-${estadoAgente.clase}`} aria-label="Estado del agente">
+-          <div className="monitor-agent-status-titulo">
+-            <span className="monitor-agent-punto" aria-hidden="true" />
+-            <div><strong>{estadoAgente.texto}</strong>
+-              <span>{ultimoInforme ? `Último informe: ${fecha(ultimoInforme)} (${tiempoDesde(ultimoInforme, horaActual)})` : 'Este equipo todavía no ha enviado un informe con fecha.'}</span>
+-            </div>
+-          </div>
+-          <div className="monitor-agent-version"><span>Versión del agente</span><strong>{monitor.agentVersion || 'No informada'}</strong></div>
+-          <div className="monitor-agent-smart"><span>Predicción SMART</span><strong>{monitor.smartPredictFailure == null ? 'No disponible' : monitor.smartPredictFailure ? 'Fallo previsto' : 'Sin fallo previsto'}</strong></div>
+-          {erroresColeccion === null
+-            ? <p className="monitor-agent-errores-vacios">Este informe no incluía el detalle de errores de lectura; se mostrará al recibir un informe actualizado.</p>
+-            : erroresColeccion.length > 0
+-              ? <details className="monitor-agent-errores"><summary>Problemas al recoger datos ({erroresColeccion.length})</summary>
+-                <ul>{erroresColeccion.map((detalle, indice) => <li key={`${indice}-${detalle}`}>{detalle}</li>)}</ul>
+-              </details>
+-              : <span className="monitor-agent-sin-errores">Sin errores de lectura reportados</span>}
+-        </section>
+-        <div className={`monitor-alertas${alerts?.some((alert) => alert.severidad === 'critical') ? ' critica' : alerts?.length ? ' aviso' : ''}`}
+-          role={alerts?.some((alert) => alert.severidad === 'critical') ? 'alert' : 'status'}>
+-          <h4>Alertas activas{alerts === null ? '' : ` (${alerts.length})`}</h4>
++    <div className="monitor-kpis">
++      <Indicador etiqueta="Agente" valor={estadoAgente.texto}
++        detalle={ultimoInforme ? `${fecha(ultimoInforme)} · ${tiempoDesde(ultimoInforme, horaActual)}` : 'Sin fecha de informe'}
++        tono={{ reciente: 'ok', demorado: 'aviso', atrasado: 'error', desconocido: 'neutro' }[estadoAgente.clase]} />
++      <Indicador etiqueta="Alertas" valor={nAlertas === null ? 'No disponibles' : nAlertas === 0 ? 'Ninguna' : nAlertas}
++        detalle={hayCritica ? 'Incluye una crítica' : nAlertas ? 'Ver detalle' : null}
++        tono={nAlertas === null ? 'neutro' : hayCritica ? 'error' : nAlertas ? 'aviso' : 'ok'}
++        onClick={() => setSubtab('salud')} />
++      <Indicador etiqueta="Predicción SMART"
++        valor={monitor.smartPredictFailure == null ? 'No disponible' : monitor.smartPredictFailure ? 'Fallo previsto' : 'Sin fallo previsto'}
++        tono={monitor.smartPredictFailure == null ? 'neutro' : monitor.smartPredictFailure ? 'error' : 'ok'} />
++      <Indicador etiqueta="Eventos de Windows" valor={eventosCount === null ? 'No disponibles' : eventosCount.toLocaleString('es-ES')}
++        detalle={eventosCount ? 'Errores registrados' : null}
++        tono={eventosCount === null ? 'neutro' : eventosCount > 0 ? 'error' : 'ok'}
++        onClick={() => setSubtab('eventos')} />
++    </div>
++
++    <div className="monitor-subtabs" role="tablist" aria-label="Secciones del diagnóstico">
++      {SUBTABS.map(([key, label], index) => <button type="button" key={key} role="tab" id={`monitor-tab-${key}`}
++        aria-selected={subtab === key} aria-controls={`monitor-panel-${key}`} tabIndex={subtab === key ? 0 : -1}
++        onKeyDown={(event) => teclaSubtab(event, index)} onClick={() => setSubtab(key)}>
++        {label}
++        {key === 'salud' && nAlertas > 0 && <span className={`monitor-subtab-count${hayCritica ? ' error' : ''}`}>{nAlertas}</span>}
++        {key === 'eventos' && eventosCount > 0 && <span className="monitor-subtab-count error">{eventosCount > 99 ? '99+' : eventosCount}</span>}
++      </button>)}
++    </div>
++
++    <div role="tabpanel" id="monitor-panel-salud" aria-labelledby="monitor-tab-salud" className="monitor-subpanel" hidden={subtab !== 'salud'}>
++      <div className="monitor-tarjetas">
++        <article className={`monitor-alertas monitor-tarjeta ancha${hayCritica ? ' critica' : nAlertas ? ' aviso' : ''}`}
++          role={hayCritica ? 'alert' : 'status'}>
++          <header><h4>Alertas activas</h4>{nAlertas !== null && <span className="monitor-tarjeta-cuenta">{nAlertas}</span>}</header>
+           {alerts === null
+             ? <p>Alertas de hardware no disponibles en este informe.</p>
+             : alerts.length > 0
+@@ -224,12 +253,27 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+                 {alert.detalle && <span>{alert.detalle}</span>}
+               </li>)}</ul>
+               : <p>Sin alertas de hardware activas.</p>}
+-        </div>
++        </article>
++        <Tarjeta titulo="Agente de monitorización">
++          <dl className="monitor-campos">
++            <Campo label="Versión del agente" value={monitor.agentVersion || 'No informada'} />
++            <Campo label="Modo de eventos aplicado" value={modoAgente === 'full' ? 'Auditoría Completa' : 'Estándar'} />
++          </dl>
++          {erroresColeccion === null
++            ? <p className="monitor-agent-errores-vacios">Este informe no incluía el detalle de errores de lectura; se mostrará al recibir un informe actualizado.</p>
++            : erroresColeccion.length > 0
++              ? <details className="monitor-agent-errores" open><summary>Problemas al recoger datos ({erroresColeccion.length})</summary>
++                <ul>{erroresColeccion.map((detalle, indice) => <li key={`${indice}-${detalle}`}>{detalle}</li>)}</ul>
++              </details>
++              : <span className="monitor-agent-sin-errores">Sin errores de lectura reportados</span>}
++        </Tarjeta>
+       </div>
+-    </Zona>
++    </div>
+ 
+-    <Zona titulo="Sistema y hardware" className="monitor-zona-hardware">
+-      <dl className="monitor-campos">
++    <div role="tabpanel" id="monitor-panel-hardware" aria-labelledby="monitor-tab-hardware" className="monitor-subpanel" hidden={subtab !== 'hardware'}>
++      <div className="monitor-tarjetas">
++        <Tarjeta titulo="Sistema" ancha>
++        <dl className="monitor-campos">
+         <Campo label="Sistema operativo" value={[monitor.system?.osName, monitor.system?.osVersion, monitor.system?.osArchitecture].filter(Boolean).join(' · ')} />
+         <Campo label="Versión de Windows" value={monitor.software?.windowsRelease} />
+         <Campo label="Fabricante y modelo" value={[monitor.system?.manufacturer, monitor.system?.model].filter(Boolean).join(' · ')} />
+@@ -239,36 +283,36 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+         <Campo label="Último arranque" value={fecha(monitor.system?.lastBootUtc)} />
+         <Campo label="Tiempo encendido del PC al informe" value={tiempoEncendido(monitor.system?.lastBootUtc, monitor.timestampUtc)} ayuda="Tiempo desde el último arranque hasta el informe recibido. No son las horas acumuladas del disco." />
+       </dl>
+-      <div className="monitor-desgloses">
+-        <DetalleSecundario titulo="Placa base y BIOS" mostrar={placaDisponible}>
++        </Tarjeta>
++        <Tarjeta titulo="Placa base y BIOS" mostrar={placaDisponible}>
+           <dl className="monitor-campos">
+             <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
+             <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
+           </dl>
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Procesadores (${monitor.cpus?.length || 0})`} mostrar={monitor.cpus?.length >= 1}>
++        </Tarjeta>
++        <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
+           <Lista items={monitor.cpus} render={(cpu) => <>
+             <Campo label="Modelo" value={cpu.name} />
+             <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
+             <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
+             <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
+           </>} />
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Módulos de memoria (${monitor.ram?.length || 0})`} mostrar={monitor.ram?.length >= 1}>
++        </Tarjeta>
++        <Tarjeta titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
+           <Lista items={monitor.ram} render={(module) => <>
+             <Campo label="Ranura" value={module.slot} />
+             <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
+             <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
+             <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
+           </>} />
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Gráficas (${graficasFisicas(monitor.gpus)?.length || 0})`} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
++        </Tarjeta>
++        <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
+           <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
+             <Campo label="Modelo" value={gpu.name} />
+             <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+           </>} />
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Discos (${monitor.disks?.length || 0})`} mostrar={monitor.disks?.length >= 1}>
++        </Tarjeta>
++        <Tarjeta titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
+           <Lista items={monitor.disks} render={(disk) => <>
+             <Campo label="Modelo" value={disk.model} />
+             <Campo label="Vida útil restante" value={disk.lifeLeftPercent != null ? `${disk.lifeLeftPercent}%` : 'No disponible'} />
+@@ -279,34 +323,38 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+             <Campo label="Uso acumulado del disco" value={disk.powerOnHours != null ? `${Number(disk.powerOnHours).toLocaleString('es-ES')} h` : null} ayuda="Contador de horas de funcionamiento del disco durante toda su vida; no se reinicia al apagar el PC." />
+             <Campo label="Errores lectura / escritura" value={[disk.readErrorsTotal, disk.writeErrorsTotal].filter((v) => v != null).join(' / ')} />
+           </>} />
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Volúmenes (${monitor.volumes?.length || 0})`} mostrar={monitor.volumes?.length >= 1}>
++        </Tarjeta>
++        <Tarjeta titulo="Volúmenes" cuenta={monitor.volumes?.length || 0} mostrar={monitor.volumes?.length >= 1}>
+           <Lista items={monitor.volumes} render={(volume) => <>
+             <Campo label="Unidad" value={[volume.drive, volume.label].filter(Boolean).join(' · ')} />
+             <Campo label="Espacio libre / capacidad del volumen" value={espacioVolumen(volume)} ayuda="Espacio de esta unidad lógica. Se muestra aparte de la capacidad física del disco." />
+             <Campo label="Sistema de archivos" value={volume.fileSystem} />
+           </>} />
+-        </DetalleSecundario>
+-        <DetalleSecundario titulo={`Baterías (${monitor.batteries?.length || 0})`} mostrar={monitor.batteries?.length > 0}>
++        </Tarjeta>
++        <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
+           <Lista items={monitor.batteries} render={(battery) => <>
+             <Campo label="Batería" value={battery.name} />
+             <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
+             <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
+             <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
+           </>} />
+-        </DetalleSecundario>
++        </Tarjeta>
+       </div>
+-    </Zona>
++    </div>
+ 
+-    <Zona titulo="Software y protección" className="monitor-zona-software">
++    <div role="tabpanel" id="monitor-panel-software" aria-labelledby="monitor-tab-software" className="monitor-subpanel" hidden={subtab !== 'software'}>
++      <div className="monitor-tarjetas">
++        <Tarjeta titulo="Software y protección" ancha>
+       <dl className="monitor-campos">
+         <Campo label="Antivirus detectado" value={productosSoftware(monitor.software, 'antivirusProducts')} ayuda="Combina productos registrados en el Centro de seguridad y nombres de aplicaciones conocidas." />
+         <Campo label="Software de copias detectado" value={productosSoftware(monitor.software, 'backupProducts')} />
+         <Campo label="Licencia de Windows" value={licenciaWindows(monitor.software)} />
+       </dl>
+-    </Zona>
++        </Tarjeta>
++      </div>
++    </div>
+ 
+-    <Zona titulo="Eventos de Windows" className="monitor-zona-eventos">
++    <div role="tabpanel" id="monitor-panel-eventos" aria-labelledby="monitor-tab-eventos" className="monitor-subpanel monitor-zona-eventos" hidden={subtab !== 'eventos'}>
+       <div className="monitor-modo-eventos">
+         <details className="monitor-eventos-config">
+           <summary>
+@@ -364,6 +412,6 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+         </details>
+       </div>
+       {eventos}
+-    </Zona>
++    </div>
+   </section>;
+ }
+diff --git a/frontend/src/styles/dashboard.css b/frontend/src/styles/dashboard.css
+index 099c772..25630bb 100644
+--- a/frontend/src/styles/dashboard.css
++++ b/frontend/src/styles/dashboard.css
+@@ -3234,3 +3234,224 @@ header.app-header.dashboard-topbar {
+     align-items: flex-start;
+   }
+ }
++
++/* ============================================================
++   Diagnóstico: franja de indicadores + subpestañas + tarjetas
++   ============================================================ */
++.ficha-equipo .monitor-panel {
++  display: grid;
++  gap: 14px;
++  min-width: 0;
++}
++
++.ficha-equipo .monitor-kpis {
++  display: grid;
++  grid-template-columns: repeat(4, minmax(0, 1fr));
++  gap: 10px;
++}
++
++.ficha-equipo .monitor-kpi {
++  --kpi: var(--mut);
++  display: grid;
++  gap: 2px;
++  align-content: start;
++  min-width: 0;
++  padding: 11px 13px 11px 15px;
++  border: 1px solid var(--bd);
++  border-left: 3px solid var(--kpi);
++  border-radius: 10px;
++  background: var(--card);
++  box-shadow: var(--sh);
++  color: inherit;
++  font: inherit;
++  text-align: left;
++}
++
++.ficha-equipo .monitor-kpi.ok { --kpi: var(--ok); }
++.ficha-equipo .monitor-kpi.aviso { --kpi: var(--wa); }
++.ficha-equipo .monitor-kpi.error { --kpi: var(--er); }
++
++.ficha-equipo button.monitor-kpi {
++  cursor: pointer;
++  transition: border-color var(--transition-fast), transform var(--transition-fast);
++}
++
++.ficha-equipo button.monitor-kpi:hover {
++  border-color: var(--kpi);
++  transform: translateY(-1px);
++}
++
++.ficha-equipo .monitor-kpi-etiqueta {
++  color: var(--mut);
++  font-size: 11px;
++  font-weight: 600;
++  letter-spacing: .02em;
++  text-transform: uppercase;
++}
++
++.ficha-equipo .monitor-kpi strong {
++  color: var(--heading);
++  font-size: 15px;
++  line-height: 1.25;
++  overflow-wrap: anywhere;
++}
++
++.ficha-equipo .monitor-kpi small {
++  color: var(--mut);
++  font-size: 11px;
++}
++
++/* Subpestañas (estilo segmentado, más ligero que las pestañas principales) */
++.ficha-equipo .monitor-subtabs {
++  display: flex;
++  gap: 4px;
++  padding: 4px;
++  overflow-x: auto;
++  border: 1px solid var(--bd);
++  border-radius: 10px;
++  background: var(--bg);
++  scrollbar-width: none;
++}
++
++.ficha-equipo .monitor-subtabs::-webkit-scrollbar { display: none; }
++
++.ficha-equipo .monitor-subtabs > button {
++  display: inline-flex;
++  align-items: center;
++  gap: 7px;
++  flex: 1 0 auto;
++  justify-content: center;
++  min-height: 34px;
++  padding: 6px 14px;
++  border: 0;
++  border-radius: 7px;
++  background: transparent;
++  color: var(--mut);
++  font: inherit;
++  font-size: 13px;
++  font-weight: 600;
++  white-space: nowrap;
++  cursor: pointer;
++  transition: background var(--transition-fast), color var(--transition-fast);
++}
++
++.ficha-equipo .monitor-subtabs > button:hover { color: var(--heading); }
++
++.ficha-equipo .monitor-subtabs > button[aria-selected="true"] {
++  background: var(--card);
++  color: var(--brand-t);
++  box-shadow: var(--sh);
++}
++
++.ficha-equipo .monitor-subtab-count {
++  min-width: 18px;
++  padding: 1px 6px;
++  border-radius: var(--radius-pill);
++  background: var(--wab);
++  color: var(--wa);
++  font-size: 11px;
++  font-weight: 700;
++  text-align: center;
++}
++
++.ficha-equipo .monitor-subtab-count.error {
++  background: var(--erb);
++  color: var(--er);
++}
++
++.ficha-equipo .monitor-subpanel[hidden] { display: none; }
++.ficha-equipo .monitor-subpanel { min-width: 0; }
++
++/* Rejilla de tarjetas */
++.ficha-equipo .monitor-tarjetas {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
++  gap: 12px;
++  align-items: start;
++}
++
++.ficha-equipo .monitor-tarjeta {
++  min-width: 0;
++  border: 1px solid var(--bd);
++  border-radius: 11px;
++  background: var(--card);
++  box-shadow: var(--sh);
++  overflow: hidden;
++}
++
++.ficha-equipo .monitor-tarjeta.ancha { grid-column: 1 / -1; }
++
++.ficha-equipo .monitor-tarjeta > header {
++  display: flex;
++  align-items: center;
++  justify-content: space-between;
++  gap: 10px;
++  padding: 10px 14px;
++  border-bottom: 1px solid var(--bd);
++  background: var(--bg);
++}
++
++.ficha-equipo .monitor-tarjeta > header h4 {
++  margin: 0;
++  color: var(--heading);
++  font-size: 13px;
++  font-weight: 700;
++}
++
++.ficha-equipo .monitor-tarjeta-cuenta {
++  min-width: 20px;
++  padding: 1px 7px;
++  border-radius: var(--radius-pill);
++  background: var(--brand-s);
++  color: var(--brand-t);
++  font-size: 11px;
++  font-weight: 700;
++  text-align: center;
++}
++
++.ficha-equipo .monitor-tarjeta-cuerpo { padding: 12px 14px; }
++
++.ficha-equipo .monitor-tarjeta .monitor-campos {
++  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
++  gap: 12px 18px;
++}
++
++.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
++  padding: 0 0 12px;
++  margin-bottom: 12px;
++}
++
++.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child {
++  padding-bottom: 0;
++  margin-bottom: 0;
++}
++
++/* Alertas como tarjeta con acento lateral */
++.ficha-equipo .monitor-alertas.monitor-tarjeta {
++  padding: 0;
++  border-left: 3px solid var(--ok);
++}
++
++.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { border-left-color: var(--wa); }
++.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { border-left-color: var(--er); }
++
++.ficha-equipo .monitor-alertas.monitor-tarjeta > p,
++.ficha-equipo .monitor-alertas.monitor-tarjeta > ul {
++  margin: 0;
++  padding: 12px 14px;
++}
++
++.ficha-equipo .monitor-alertas.monitor-tarjeta > ul { list-style: none; display: grid; gap: 10px; }
++
++/* Eventos: sin borde superior heredado de la antigua "zona" */
++.ficha-equipo .monitor-subpanel.monitor-zona-eventos { padding: 0; border: 0; }
++.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: 12px; }
++
++@media (max-width: 900px) {
++  .ficha-equipo .monitor-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++}
++
++@media (max-width: 480px) {
++  .ficha-equipo .monitor-kpis { grid-template-columns: minmax(0, 1fr); }
++  .ficha-equipo .monitor-subtabs > button { padding: 6px 11px; }
++}

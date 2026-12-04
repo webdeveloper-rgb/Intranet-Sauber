@@ -3234,3 +3234,224 @@ header.app-header.dashboard-topbar {
     align-items: flex-start;
   }
 }
+
+/* ============================================================
+   Diagnóstico: franja de indicadores + subpestañas + tarjetas
+   ============================================================ */
+.ficha-equipo .monitor-panel {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ficha-equipo .monitor-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ficha-equipo .monitor-kpi {
+  --kpi: var(--mut);
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+  padding: 11px 13px 11px 15px;
+  border: 1px solid var(--bd);
+  border-left: 3px solid var(--kpi);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ficha-equipo .monitor-kpi.ok { --kpi: var(--ok); }
+.ficha-equipo .monitor-kpi.aviso { --kpi: var(--wa); }
+.ficha-equipo .monitor-kpi.error { --kpi: var(--er); }
+
+.ficha-equipo button.monitor-kpi {
+  cursor: pointer;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.ficha-equipo button.monitor-kpi:hover {
+  border-color: var(--kpi);
+  transform: translateY(-1px);
+}
+
+.ficha-equipo .monitor-kpi-etiqueta {
+  color: var(--mut);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+
+.ficha-equipo .monitor-kpi strong {
+  color: var(--heading);
+  font-size: 15px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ficha-equipo .monitor-kpi small {
+  color: var(--mut);
+  font-size: 11px;
+}
+
+/* Subpestañas (estilo segmentado, más ligero que las pestañas principales) */
+.ficha-equipo .monitor-subtabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  overflow-x: auto;
+  border: 1px solid var(--bd);
+  border-radius: 10px;
+  background: var(--bg);
+  scrollbar-width: none;
+}
+
+.ficha-equipo .monitor-subtabs::-webkit-scrollbar { display: none; }
+
+.ficha-equipo .monitor-subtabs > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 0 auto;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.ficha-equipo .monitor-subtabs > button:hover { color: var(--heading); }
+
+.ficha-equipo .monitor-subtabs > button[aria-selected="true"] {
+  background: var(--card);
+  color: var(--brand-t);
+  box-shadow: var(--sh);
+}
+
+.ficha-equipo .monitor-subtab-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--wab);
+  color: var(--wa);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ficha-equipo .monitor-subtab-count.error {
+  background: var(--erb);
+  color: var(--er);
+}
+
+.ficha-equipo .monitor-subpanel[hidden] { display: none; }
+.ficha-equipo .monitor-subpanel { min-width: 0; }
+
+/* Rejilla de tarjetas */
+.ficha-equipo .monitor-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.ficha-equipo .monitor-tarjeta {
+  min-width: 0;
+  border: 1px solid var(--bd);
+  border-radius: 11px;
+  background: var(--card);
+  box-shadow: var(--sh);
+  overflow: hidden;
+}
+
+.ficha-equipo .monitor-tarjeta.ancha { grid-column: 1 / -1; }
+
+.ficha-equipo .monitor-tarjeta > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bd);
+  background: var(--bg);
+}
+
+.ficha-equipo .monitor-tarjeta > header h4 {
+  margin: 0;
+  color: var(--heading);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ficha-equipo .monitor-tarjeta-cuenta {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--brand-s);
+  color: var(--brand-t);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ficha-equipo .monitor-tarjeta-cuerpo { padding: 12px 14px; }
+
+.ficha-equipo .monitor-tarjeta .monitor-campos {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px 18px;
+}
+
+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
+  padding: 0 0 12px;
+  margin-bottom: 12px;
+}
+
+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+}
+
+/* Alertas como tarjeta con acento lateral */
+.ficha-equipo .monitor-alertas.monitor-tarjeta {
+  padding: 0;
+  border-left: 3px solid var(--ok);
+}
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { border-left-color: var(--wa); }
+.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { border-left-color: var(--er); }
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta > p,
+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul {
+  margin: 0;
+  padding: 12px 14px;
+}
+
+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul { list-style: none; display: grid; gap: 10px; }
+
+/* Eventos: sin borde superior heredado de la antigua "zona" */
+.ficha-equipo .monitor-subpanel.monitor-zona-eventos { padding: 0; border: 0; }
+.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: 12px; }
+
+@media (max-width: 900px) {
+  .ficha-equipo .monitor-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .ficha-equipo .monitor-kpis { grid-template-columns: minmax(0, 1fr); }
+  .ficha-equipo .monitor-subtabs > button { padding: 6px 11px; }
+}
