@@ -105,6 +105,31 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       actions={<div className="dashboard-refresh"><span>{datos?.actualizado ? `Actualizado a las ${new Date(datos.actualizado).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}` : datos ? 'Hora de actualización no disponible' : 'Esperando datos'}</span>
         <button className="btn sec" disabled={cargando} onClick={() => { setCargando(true); setRevision((n) => n + 1); }}><Icon name="refresh" size={15} />{cargando ? 'Actualizando…' : 'Actualizar'}</button></div>} />
     {error && <div className="errbox" role="alert">{error}. {datos ? 'Se mantienen los últimos datos recibidos.' : 'No se pudo cargar el resumen.'} <button className="btn sec" onClick={() => setRevision((n) => n + 1)}>Reintentar</button></div>}
+    <section className="dashboard-panel operations-feed" aria-labelledby="recepcion-titulo">
+      <div className="dashboard-panel-heading">
+        <div><span className="eyebrow">Actividad reciente</span><h2 id="recepcion-titulo">Recepción de copias e integraciones</h2></div>
+        <a href={rutaHref('/copias')} onClick={(event) => navegar(event, '/copias')}>Abrir historial de copias ↗</a>
+      </div>
+      <div className="operations-receipt" aria-label="Estados de copia en las últimas 24 horas">
+        <strong>{copiasDisponibles ? `${valor(totalCopias)} resultados en las últimas 24 horas` : 'Resultados de las últimas 24 horas no disponibles'}</strong>
+        <div className="operations-receipt-states">
+          {ESTADOS.map(([key, label, tono]) => (
+            <span key={key}><span className={`status-dot ${tono}`} /><strong>{copiasDisponibles ? valor(copias[key] || 0) : '—'}</strong> {label}</span>
+          ))}
+        </div>
+      </div>
+      <div className="operations-integrations-wrap">
+        <table className="operations-integrations">
+          <thead><tr><th scope="col">Flujo</th><th scope="col">Estado actual</th><th scope="col">Último dato recibido</th><th scope="col">Acceso</th></tr></thead>
+          <tbody>{integraciones.map((item) => <tr key={item.nombre}>
+            <th scope="row">{item.nombre}</th>
+            <td data-label="Estado actual"><span className={`operations-integration-state ${item.tono}`}><span className="status-dot" />{item.estado}</span></td>
+            <td data-label="Último dato recibido">{item.fecha}</td>
+            <td data-label="Acceso" className={!item.enlace ? 'operations-integration-no-access' : undefined}>{item.enlace && <a href={rutaHref(item.enlace)} onClick={(event) => navegar(event, item.enlace)}>{item.etiquetaEnlace} ↗</a>}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </section>
     <section className="dashboard-panel dashboard-queue" aria-labelledby="cola-titulo">
       <div className="dashboard-panel-heading">
         <div>
@@ -173,31 +198,6 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       </tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta="equipos" />
       <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no existe historial para el equipo.</p>
-    </section>
-    <section className="dashboard-panel operations-feed" aria-labelledby="recepcion-titulo">
-      <div className="dashboard-panel-heading">
-        <div><span className="eyebrow">Actividad reciente</span><h2 id="recepcion-titulo">Recepción de copias e integraciones</h2></div>
-        <a href={rutaHref('/copias')} onClick={(event) => navegar(event, '/copias')}>Abrir historial de copias ↗</a>
-      </div>
-      <div className="operations-receipt" aria-label="Estados de copia en las últimas 24 horas">
-        <strong>{copiasDisponibles ? `${valor(totalCopias)} resultados en las últimas 24 horas` : 'Resultados de las últimas 24 horas no disponibles'}</strong>
-        <div className="operations-receipt-states">
-          {ESTADOS.map(([key, label, tono]) => (
-            <span key={key}><span className={`status-dot ${tono}`} /><strong>{copiasDisponibles ? valor(copias[key] || 0) : '—'}</strong> {label}</span>
-          ))}
-        </div>
-      </div>
-      <div className="operations-integrations-wrap">
-        <table className="operations-integrations">
-          <thead><tr><th scope="col">Flujo</th><th scope="col">Estado actual</th><th scope="col">Último dato recibido</th><th scope="col">Acceso</th></tr></thead>
-          <tbody>{integraciones.map((item) => <tr key={item.nombre}>
-            <th scope="row">{item.nombre}</th>
-            <td data-label="Estado actual"><span className={`operations-integration-state ${item.tono}`}><span className="status-dot" />{item.estado}</span></td>
-            <td data-label="Último dato recibido">{item.fecha}</td>
-            <td data-label="Acceso" className={!item.enlace ? 'operations-integration-no-access' : undefined}>{item.enlace && <a href={rutaHref(item.enlace)} onClick={(event) => navegar(event, item.enlace)}>{item.etiquetaEnlace} ↗</a>}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
     </section>
   </section>;
 }

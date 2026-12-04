@@ -12,14 +12,24 @@ function Campo({ label, value, ayuda }) {
   return <div className="monitor-campo"><dt>{label}</dt><dd>{value}{ayuda && <small>{ayuda}</small>}</dd></div>;
 }
 
-function Seccion({ titulo, children, mostrar = true }) {
-  if (!mostrar || !children) return null;
-  return <section className="monitor-seccion"><h4>{titulo}</h4>{children}</section>;
+function Zona({ titulo, children, className = '' }) {
+  if (!children) return null;
+  return <section className={`monitor-zona${className ? ` ${className}` : ''}`}>
+    <h3>{titulo}</h3>{children}
+  </section>;
 }
 
-function Lista({ items, render, grid = false }) {
+function DetalleSecundario({ titulo, children, mostrar = true }) {
+  if (!mostrar || !children) return null;
+  return <details className="monitor-desglose">
+    <summary>{titulo}</summary>
+    <div className="monitor-desglose-contenido">{children}</div>
+  </details>;
+}
+
+function Lista({ items, render }) {
   if (!items?.length) return null;
-  return <div className={`monitor-lista${grid ? ' monitor-lista-grid' : ''}`}>{items.map((item, index) => (
+  return <div className="monitor-lista">{items.map((item, index) => (
     <dl className="monitor-campos" key={`${item.name || item.model || item.drive || item.slot || index}-${index}`}>
       {render(item, index)}
     </dl>
@@ -41,7 +51,7 @@ function tiempoDesde(value, ahora) {
 
 
 
-export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin = false, clienteNombre = '' }) {
+export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin = false, clienteNombre = '', eventos }) {
   const monitor = datos?.monitor;
   const modoConfigurado = datos?.event_extraction_mode || 'standard';
   const [modoGuardado, setModoGuardado] = useState(modoConfigurado);
@@ -112,11 +122,20 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
     document.querySelector(`[data-modo-eventos="${modoSiguiente}"]`)?.focus();
   };
 
-  if (!monitor && cargando) return <div className="monitor-panel" role="status">Cargando especificaciones de Monitor-Equipos…</div>;
-  if (!monitor && error) return <div className="errbox" role="alert">No se pudieron cargar las especificaciones: {error}</div>;
-  if (!monitor) return null;
+  if (!monitor && cargando) return <div className="monitor-panel monitor-panel-incompleto">
+    <div role="status">Cargando especificaciones de Monitor-Equipos…</div>
+    {eventos && <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>}
+  </div>;
+  if (!monitor && error) return <div className="monitor-panel monitor-panel-incompleto">
+    <div className="errbox" role="alert">No se pudieron cargar las especificaciones: {error}</div>
+    {eventos && <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>}
+  </div>;
+  if (!monitor) return eventos
+    ? <section className="monitor-zona monitor-zona-eventos"><h3>Eventos de Windows</h3>{eventos}</section>
+    : null;
 
-  const alerts = datos.alertas || equipo.alertas || [];
+  const alerts = Array.isArray(datos.alertas) ? datos.alertas
+    : Array.isArray(equipo.alertas) ? equipo.alertas : null;
   const modoAgente = monitor.eventExtractionMode || 'standard';
   const ultimoInforme = monitor.timestampUtc || datos.monitor_last_seen;
   const minutosDesdeInforme = Number.isFinite(Date.parse(ultimoInforme || ''))
@@ -134,7 +153,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
     setDialogoPdf(false);
     setGenerandoPdf(true);
     try {
-      await generarPdfEquipo({ equipo, clienteNombre, monitor, alertas: alerts });
+      await generarPdfEquipo({ equipo, clienteNombre, monitor, alertas: alerts || [] });
       if (incluirProgramas) await generarPdfProgramasEquipo({ equipo, clienteNombre, monitor });
     } catch (e) {
       setErrorPdf(e.message || 'No se pudo generar el PDF.');
@@ -143,9 +162,11 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
     }
   };
   const programasDisponibles = Array.isArray(monitor.software?.installedPrograms);
+  const placaDisponible = [monitor.board?.manufacturer, monitor.board?.product,
+    monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].some(Boolean);
   return <section className="monitor-panel" aria-labelledby="monitor-heading">
     <div className="monitor-heading">
-      <h3 id="monitor-heading">Estado y especificaciones</h3>
+      <h3 id="monitor-heading">Informe del agente</h3>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn sec" onClick={() => setDialogoPdf(true)} disabled={generandoPdf}>
           {generandoPdf ? 'Generando PDF…' : 'Descargar PDF'}
@@ -173,35 +194,42 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
         <button type="button" className="btn" onClick={descargarPdf}>{incluirProgramas ? 'Descargar 2 PDF' : 'Descargar PDF'}</button>
       </footer>
     </aside>}
-    <section className={`monitor-agent-status monitor-agent-${estadoAgente.clase}`} aria-label="Estado del agente">
-      <div className="monitor-agent-status-titulo">
-        <span className="monitor-agent-punto" aria-hidden="true" />
-        <div><strong>{estadoAgente.texto}</strong>
-          <span>{ultimoInforme ? `Último informe: ${fecha(ultimoInforme)} (${tiempoDesde(ultimoInforme, horaActual)})` : 'Este equipo todavía no ha enviado un informe con fecha.'}</span>
+    <Zona titulo="Salud y alertas" className="monitor-zona-salud">
+      <div className="monitor-salud-resumen">
+        <section className={`monitor-agent-status monitor-agent-${estadoAgente.clase}`} aria-label="Estado del agente">
+          <div className="monitor-agent-status-titulo">
+            <span className="monitor-agent-punto" aria-hidden="true" />
+            <div><strong>{estadoAgente.texto}</strong>
+              <span>{ultimoInforme ? `Último informe: ${fecha(ultimoInforme)} (${tiempoDesde(ultimoInforme, horaActual)})` : 'Este equipo todavía no ha enviado un informe con fecha.'}</span>
+            </div>
+          </div>
+          <div className="monitor-agent-version"><span>Versión del agente</span><strong>{monitor.agentVersion || 'No informada'}</strong></div>
+          <div className="monitor-agent-smart"><span>Predicción SMART</span><strong>{monitor.smartPredictFailure == null ? 'No disponible' : monitor.smartPredictFailure ? 'Fallo previsto' : 'Sin fallo previsto'}</strong></div>
+          {erroresColeccion === null
+            ? <p className="monitor-agent-errores-vacios">Este informe no incluía el detalle de errores de lectura; se mostrará al recibir un informe actualizado.</p>
+            : erroresColeccion.length > 0
+              ? <details className="monitor-agent-errores"><summary>Problemas al recoger datos ({erroresColeccion.length})</summary>
+                <ul>{erroresColeccion.map((detalle, indice) => <li key={`${indice}-${detalle}`}>{detalle}</li>)}</ul>
+              </details>
+              : <span className="monitor-agent-sin-errores">Sin errores de lectura reportados</span>}
+        </section>
+        <div className={`monitor-alertas${alerts?.some((alert) => alert.severidad === 'critical') ? ' critica' : alerts?.length ? ' aviso' : ''}`}
+          role={alerts?.some((alert) => alert.severidad === 'critical') ? 'alert' : 'status'}>
+          <h4>Alertas activas{alerts === null ? '' : ` (${alerts.length})`}</h4>
+          {alerts === null
+            ? <p>Alertas de hardware no disponibles en este informe.</p>
+            : alerts.length > 0
+              ? <ul>{alerts.map((alert, index) => <li key={alert.id || `${alert.titulo}-${index}`}>
+                <strong>{alert.severidad === 'critical' ? 'Crítica' : 'Advertencia'} · {alert.titulo}</strong>
+                {alert.detalle && <span>{alert.detalle}</span>}
+              </li>)}</ul>
+              : <p>Sin alertas de hardware activas.</p>}
         </div>
       </div>
-      <div className="monitor-agent-version"><span>Versión del agente</span><strong>{monitor.agentVersion || 'No informada'}</strong></div>
-      {erroresColeccion === null
-        ? <p className="monitor-agent-errores-vacios">Este informe no incluía el detalle de errores de lectura; se mostrará al recibir un informe actualizado.</p>
-        : erroresColeccion.length > 0
-          ? <details className="monitor-agent-errores"><summary>Problemas al recoger datos ({erroresColeccion.length})</summary>
-            <ul>{erroresColeccion.map((detalle, indice) => <li key={`${indice}-${detalle}`}>{detalle}</li>)}</ul>
-          </details>
-          : <span className="monitor-agent-sin-errores">Sin errores de lectura reportados</span>}
-    </section>
+    </Zona>
 
-    {alerts.length > 0 && <div className={`monitor-alertas ${alerts.some((alert) => alert.severidad === 'critical') ? 'critica' : 'aviso'}`}
-      role={alerts.some((alert) => alert.severidad === 'critical') ? 'alert' : 'status'}>
-      <h4>Alertas activas ({alerts.length})</h4>
-      <ul>{alerts.map((alert) => <li key={alert.id}>
-        <strong>{alert.severidad === 'critical' ? 'Crítica' : 'Advertencia'} · {alert.titulo}</strong>
-        <span>{alert.detalle}</span>
-      </li>)}</ul>
-    </div>}
-
-    <Seccion titulo="Sistema">
+    <Zona titulo="Sistema y hardware" className="monitor-zona-hardware">
       <dl className="monitor-campos">
-        <Campo label="ID de RustDesk" value={monitor.rustDeskId} />
         <Campo label="Sistema operativo" value={[monitor.system?.osName, monitor.system?.osVersion, monitor.system?.osArchitecture].filter(Boolean).join(' · ')} />
         <Campo label="Versión de Windows" value={monitor.software?.windowsRelease} />
         <Campo label="Fabricante y modelo" value={[monitor.system?.manufacturer, monitor.system?.model].filter(Boolean).join(' · ')} />
@@ -210,128 +238,132 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
         <Campo label="Memoria total" value={bytes(monitor.system?.totalRamBytes)} />
         <Campo label="Último arranque" value={fecha(monitor.system?.lastBootUtc)} />
         <Campo label="Tiempo encendido del PC al informe" value={tiempoEncendido(monitor.system?.lastBootUtc, monitor.timestampUtc)} ayuda="Tiempo desde el último arranque hasta el informe recibido. No son las horas acumuladas del disco." />
-        <Campo label="Predicción SMART" value={monitor.smartPredictFailure == null ? 'No disponible' : monitor.smartPredictFailure ? 'Fallo previsto' : 'Sin fallo previsto'} />
       </dl>
-    </Seccion>
+      <div className="monitor-desgloses">
+        <DetalleSecundario titulo="Placa base y BIOS" mostrar={placaDisponible}>
+          <dl className="monitor-campos">
+            <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
+            <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
+          </dl>
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Procesadores (${monitor.cpus?.length || 0})`} mostrar={monitor.cpus?.length >= 1}>
+          <Lista items={monitor.cpus} render={(cpu) => <>
+            <Campo label="Modelo" value={cpu.name} />
+            <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
+            <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
+            <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
+          </>} />
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Módulos de memoria (${monitor.ram?.length || 0})`} mostrar={monitor.ram?.length >= 1}>
+          <Lista items={monitor.ram} render={(module) => <>
+            <Campo label="Ranura" value={module.slot} />
+            <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
+            <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
+            <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
+          </>} />
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Gráficas (${graficasFisicas(monitor.gpus)?.length || 0})`} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
+          <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
+            <Campo label="Modelo" value={gpu.name} />
+            <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+          </>} />
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Discos (${monitor.disks?.length || 0})`} mostrar={monitor.disks?.length >= 1}>
+          <Lista items={monitor.disks} render={(disk) => <>
+            <Campo label="Modelo" value={disk.model} />
+            <Campo label="Vida útil restante" value={disk.lifeLeftPercent != null ? `${disk.lifeLeftPercent}%` : 'No disponible'} />
+            {disk.lifeLeftPercent == null && <Campo label="Estado reportado" value={disk.healthStatus} />}
+            <Campo label="Capacidad del disco físico / tipo" value={[bytes(disk.sizeBytes), disk.mediaType, disk.busType].filter(Boolean).join(' · ')} ayuda="Capacidad del dispositivo físico; puede diferir del espacio utilizable de las particiones." />
+            <Campo label="Temperatura" value={disk.temperatureC != null ? `${disk.temperatureC} °C` : null} />
+            <Campo label="Desgaste reportado" value={disk.wearPercent != null ? `${disk.wearPercent}%` : null} />
+            <Campo label="Uso acumulado del disco" value={disk.powerOnHours != null ? `${Number(disk.powerOnHours).toLocaleString('es-ES')} h` : null} ayuda="Contador de horas de funcionamiento del disco durante toda su vida; no se reinicia al apagar el PC." />
+            <Campo label="Errores lectura / escritura" value={[disk.readErrorsTotal, disk.writeErrorsTotal].filter((v) => v != null).join(' / ')} />
+          </>} />
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Volúmenes (${monitor.volumes?.length || 0})`} mostrar={monitor.volumes?.length >= 1}>
+          <Lista items={monitor.volumes} render={(volume) => <>
+            <Campo label="Unidad" value={[volume.drive, volume.label].filter(Boolean).join(' · ')} />
+            <Campo label="Espacio libre / capacidad del volumen" value={espacioVolumen(volume)} ayuda="Espacio de esta unidad lógica. Se muestra aparte de la capacidad física del disco." />
+            <Campo label="Sistema de archivos" value={volume.fileSystem} />
+          </>} />
+        </DetalleSecundario>
+        <DetalleSecundario titulo={`Baterías (${monitor.batteries?.length || 0})`} mostrar={monitor.batteries?.length > 0}>
+          <Lista items={monitor.batteries} render={(battery) => <>
+            <Campo label="Batería" value={battery.name} />
+            <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
+            <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
+            <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
+          </>} />
+        </DetalleSecundario>
+      </div>
+    </Zona>
 
-    <Seccion titulo="Protección, copias y licencia">
+    <Zona titulo="Software y protección" className="monitor-zona-software">
       <dl className="monitor-campos">
         <Campo label="Antivirus detectado" value={productosSoftware(monitor.software, 'antivirusProducts')} ayuda="Combina productos registrados en el Centro de seguridad y nombres de aplicaciones conocidas." />
         <Campo label="Software de copias detectado" value={productosSoftware(monitor.software, 'backupProducts')} />
         <Campo label="Licencia de Windows" value={licenciaWindows(monitor.software)} />
       </dl>
-    </Seccion>
+    </Zona>
 
-    <Seccion titulo="Eventos del Visor de Windows">
+    <Zona titulo="Eventos de Windows" className="monitor-zona-eventos">
       <div className="monitor-modo-eventos">
-        <p>El modo decide qué eventos nuevos envía el agente.</p>
-        <div className="monitor-modo-aplicado" aria-live="polite">
-          <span>Configurado: <strong>{modoGuardado === 'full' ? 'Auditoría Completa' : 'Estándar'}</strong></span>
-          <span>Aplicado por el agente: <strong>{modoAgente === 'full' ? 'Auditoría Completa' : 'Estándar'}</strong></span>
-          <span className={modoAgente === modoGuardado ? 'correcto' : 'pendiente'}>
-            {modoAgente === modoGuardado ? 'Sincronizado' : 'Pendiente del próximo informe'}
-          </span>
-        </div>
-        <div className="monitor-modo-comparativa" role="radiogroup" aria-label="Modo de extracción de eventos">
-          <article className={`monitor-modo-opcion${modoEventos === 'standard' ? ' seleccionado' : ''}${modoAgente === 'standard' ? ' aplicado' : ''}`}
-            role="radio" aria-checked={modoEventos === 'standard'} aria-disabled={!esAdmin || guardandoModo}
-            tabIndex={esAdmin && !guardandoModo && modoEventos === 'standard' ? 0 : -1}
-            data-modo-eventos="standard" onClick={() => elegirModoEventos('standard')}
-            onKeyDown={(event) => navegarModosEventos(event, 'standard')}>
-            <h4>Estándar</h4>
-            <ul>
-              <li>System y Application.</li>
-              <li>Error y Crítico.</li>
-              <li>Menos volumen.</li>
-            </ul>
-          </article>
-          <article className={`monitor-modo-opcion${modoEventos === 'full' ? ' seleccionado' : ''}${modoAgente === 'full' ? ' aplicado' : ''}`}
-            role="radio" aria-checked={modoEventos === 'full'} aria-disabled={!esAdmin || guardandoModo}
-            tabIndex={esAdmin && !guardandoModo && modoEventos === 'full' ? 0 : -1}
-            data-modo-eventos="full" onClick={() => elegirModoEventos('full')}
-            onKeyDown={(event) => navegarModosEventos(event, 'full')}>
-            <h4>Auditoría Completa</h4>
-            <ul>
-              <li>Todos los canales disponibles.</li>
-              <li>Crítico, Error, Advertencia, Información y Detallado.</li>
-              <li>Hasta 500 eventos por informe.</li>
-            </ul>
-          </article>
-        </div>
-        {esAdmin && <button className="btn sec" disabled={guardandoModo || modoEventos === modoGuardado}
-          onClick={guardarModoEventos}>
-          {guardandoModo ? 'Guardando…' : 'Guardar modo'}
-        </button>}
-        <span className={`monitor-modo-estado${errorModo ? ' error' : ''}`} role={errorModo ? 'alert' : 'status'} aria-live="polite">
-          {errorModo || (modoActualizado
-            ? 'Modo guardado. El agente lo aplicará en su próximo envío.'
-            : modoAgente !== modoGuardado
-              ? 'El agente todavía está aplicando el modo anterior; se actualizará en su próximo envío.'
-              : '')}
-        </span>
+        <details className="monitor-eventos-config">
+          <summary>
+            <span>Configuración del agente</span>
+            <span className={modoAgente === modoGuardado ? 'correcto' : 'pendiente'}>
+              {modoAgente === modoGuardado
+                ? `Modo ${modoGuardado === 'full' ? 'Auditoría Completa' : 'Estándar'} · Sincronizado`
+                : `Modo ${modoGuardado === 'full' ? 'Auditoría Completa' : 'Estándar'} · Pendiente de aplicar`}
+            </span>
+          </summary>
+          <div className="monitor-eventos-config-contenido">
+            <p>El modo decide qué eventos nuevos envía el agente.</p>
+            <div className="monitor-modo-aplicado" aria-live="polite">
+              <span>Configurado: <strong>{modoGuardado === 'full' ? 'Auditoría Completa' : 'Estándar'}</strong></span>
+              <span>Aplicado por el agente: <strong>{modoAgente === 'full' ? 'Auditoría Completa' : 'Estándar'}</strong></span>
+            </div>
+            <div className="monitor-modo-comparativa" role="radiogroup" aria-label="Modo de extracción de eventos">
+              <article className={`monitor-modo-opcion${modoEventos === 'standard' ? ' seleccionado' : ''}${modoAgente === 'standard' ? ' aplicado' : ''}`}
+                role="radio" aria-checked={modoEventos === 'standard'} aria-disabled={!esAdmin || guardandoModo}
+                tabIndex={esAdmin && !guardandoModo && modoEventos === 'standard' ? 0 : -1}
+                data-modo-eventos="standard" onClick={() => elegirModoEventos('standard')}
+                onKeyDown={(event) => navegarModosEventos(event, 'standard')}>
+                <h4>Estándar</h4>
+                <ul>
+                  <li>System y Application.</li>
+                  <li>Error y Crítico.</li>
+                  <li>Menos volumen.</li>
+                </ul>
+              </article>
+              <article className={`monitor-modo-opcion${modoEventos === 'full' ? ' seleccionado' : ''}${modoAgente === 'full' ? ' aplicado' : ''}`}
+                role="radio" aria-checked={modoEventos === 'full'} aria-disabled={!esAdmin || guardandoModo}
+                tabIndex={esAdmin && !guardandoModo && modoEventos === 'full' ? 0 : -1}
+                data-modo-eventos="full" onClick={() => elegirModoEventos('full')}
+                onKeyDown={(event) => navegarModosEventos(event, 'full')}>
+                <h4>Auditoría Completa</h4>
+                <ul>
+                  <li>Todos los canales disponibles.</li>
+                  <li>Crítico, Error, Advertencia, Información y Detallado.</li>
+                  <li>Hasta 500 eventos por informe.</li>
+                </ul>
+              </article>
+            </div>
+            {esAdmin && <button className="btn sec" disabled={guardandoModo || modoEventos === modoGuardado}
+              onClick={guardarModoEventos}>
+              {guardandoModo ? 'Guardando…' : 'Guardar modo'}
+            </button>}
+            <span className={`monitor-modo-estado${errorModo ? ' error' : ''}`} role={errorModo ? 'alert' : 'status'} aria-live="polite">
+              {errorModo || (modoActualizado
+                ? 'Modo guardado. El agente lo aplicará en su próximo envío.'
+                : modoAgente !== modoGuardado
+                  ? 'El agente todavía está aplicando el modo anterior; se actualizará en su próximo envío.'
+                  : '')}
+            </span>
+          </div>
+        </details>
       </div>
-    </Seccion>
-
-    <Seccion titulo="Placa base y BIOS">
-      <dl className="monitor-campos">
-        <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
-        <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
-      </dl>
-    </Seccion>
-
-    <Seccion titulo="Procesadores" mostrar={monitor.cpus?.length >= 1}>
-      <Lista items={monitor.cpus} render={(cpu) => <>
-        <Campo label="Modelo" value={cpu.name} />
-        <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
-        <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
-        <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
-      </>} />
-    </Seccion>
-
-    <Seccion titulo="Memoria RAM" mostrar={monitor.ram?.length >= 1}>
-      <Lista grid items={monitor.ram} render={(module) => <>
-        <Campo label="Ranura" value={module.slot} />
-        <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
-        <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
-        <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
-      </>} />
-    </Seccion>
-
-    <Seccion titulo="Gráficas" mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
-      <Lista grid items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
-        <Campo label="Modelo" value={gpu.name} />
-        <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
-      </>} />
-    </Seccion>
-
-    <Seccion titulo="Discos" mostrar={monitor.disks?.length >= 1}>
-      <Lista grid items={monitor.disks} render={(disk) => <>
-        <Campo label="Modelo" value={disk.model} />
-        <Campo label="Vida útil restante" value={disk.lifeLeftPercent != null ? `${disk.lifeLeftPercent}%` : 'No disponible'} />
-        {disk.lifeLeftPercent == null && <Campo label="Estado reportado" value={disk.healthStatus} />}
-        <Campo label="Capacidad del disco físico / tipo" value={[bytes(disk.sizeBytes), disk.mediaType, disk.busType].filter(Boolean).join(' · ')} ayuda="Capacidad del dispositivo físico; puede diferir del espacio utilizable de las particiones." />
-        <Campo label="Temperatura" value={disk.temperatureC != null ? `${disk.temperatureC} °C` : null} />
-        <Campo label="Desgaste reportado" value={disk.wearPercent != null ? `${disk.wearPercent}%` : null} />
-        <Campo label="Uso acumulado del disco" value={disk.powerOnHours != null ? `${Number(disk.powerOnHours).toLocaleString('es-ES')} h` : null} ayuda="Contador de horas de funcionamiento del disco durante toda su vida; no se reinicia al apagar el PC." />
-        <Campo label="Errores lectura / escritura" value={[disk.readErrorsTotal, disk.writeErrorsTotal].filter((v) => v != null).join(' / ')} />
-      </>} />
-    </Seccion>
-
-    <Seccion titulo="Volúmenes" mostrar={monitor.volumes?.length >= 1}>
-      <Lista grid items={monitor.volumes} render={(volume) => <>
-        <Campo label="Unidad" value={[volume.drive, volume.label].filter(Boolean).join(' · ')} />
-        <Campo label="Espacio libre / capacidad del volumen" value={espacioVolumen(volume)} ayuda="Espacio de esta unidad lógica. Se muestra aparte de la capacidad física del disco." />
-        <Campo label="Sistema de archivos" value={volume.fileSystem} />
-      </>} />
-    </Seccion>
-
-    <Seccion titulo="Baterías" mostrar={monitor.batteries?.length > 0}>
-      <Lista items={monitor.batteries} render={(battery) => <>
-        <Campo label="Batería" value={battery.name} />
-        <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
-        <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
-        <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
-      </>} />
-    </Seccion>
+      {eventos}
+    </Zona>
   </section>;
 }

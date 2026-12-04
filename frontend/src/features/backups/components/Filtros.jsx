@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { FILTROS, EXTRA, ALERTA, PROGRAMAS } from '../../../shared/lib/logic';
 import BarraFiltros from '../../../shared/ui/BarraFiltros';
 
-export default function Filtros({ filtro, setFiltro, n, f, setF, resultados, total, softwares = [] }) {
+export default function Filtros({ filtro, setFiltro, n, f, setF, resultados, total, totalCopias, softwares = [],
+  onNavigate, metricasDisponibles = true }) {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const { cli, tipo, software, desde, hasta, orden, horas } = f;
   const filtroEstado = FILTROS.find(([clave]) => clave === filtro)?.[1] || filtro;
@@ -23,6 +24,16 @@ export default function Filtros({ filtro, setFiltro, n, f, setF, resultados, tot
     setFiltro('todos');
     setF({ cli: '', tipo: '', software: '', desde: '', hasta: '' });
   };
+  const metricas = [
+    { key: 'fallos', label: 'Fallos confirmados', value: n.p, filtro: 'pend', tono: 'error' },
+    { key: 'criticos', label: 'Críticos', value: n.crit, filtro: 'crit', tono: 'error' },
+    { key: 'graves', label: 'Graves', value: n.grave, filtro: 'grave', tono: 'warning' },
+    { key: 'advertencias', label: 'Advertencias', value: n.wa, filtro: 'warning', tono: 'warning' },
+    { key: 'pendientes', label: 'Pendientes de clasificación', value: n.inc, filtro: 'inc', tono: 'pending' },
+    { key: 'correctas', label: 'Correctas', value: n.o, filtro: 'ok', tono: 'ok' },
+    { key: 'total', label: 'Total', value: totalCopias ?? Math.max(0, total - (n.sc || 0)), filtro: 'todos', tono: 'total' },
+  ];
+  const abrirMetrica = (key) => onNavigate?.(`/copias?filtro=${key}`);
   const filtroAlerta = ALERTA[filtro] && n[EXTRA[filtro]] > 0;
   const alertas = (n.sc || 0) + (n.a || 0);
   const filtrosAvanzadosActivos = [tipo, software, desde, hasta].filter(Boolean).length;
@@ -30,7 +41,17 @@ export default function Filtros({ filtro, setFiltro, n, f, setF, resultados, tot
     if (filtrosAvanzadosActivos > 0) setFiltrosAbiertos(true);
   }, [filtrosAvanzadosActivos]);
 
-  return <BarraFiltros className="fil" title="Filtrar copias"
+  return <>
+    <nav className="copias-metricas" aria-label="Estados de copias en el periodo seleccionado">
+      {metricas.map((metrica) => <button key={metrica.key} type="button"
+        className={`copias-metrica ${metrica.tono}${filtro === metrica.filtro ? ' seleccionada' : ''}`}
+        aria-pressed={filtro === metrica.filtro}
+        disabled={!onNavigate || !metricasDisponibles}
+        onClick={() => abrirMetrica(metrica.filtro)}>
+        <span>{metrica.label}</span><strong>{metricasDisponibles ? Number(metrica.value || 0).toLocaleString('es-ES') : '—'}</strong>
+      </button>)}
+    </nav>
+    <BarraFiltros className="fil" title="Filtrar copias"
     search={{ id: 'filtro-buscar-copias', label: 'Buscar', value: cli,
       placeholder: 'Cliente, equipo, software o error…', onChange: (event) => setF({ cli: event.target.value }) }}
     fields={[
@@ -71,5 +92,6 @@ export default function Filtros({ filtro, setFiltro, n, f, setF, resultados, tot
           options: [12, 24, 48, 72].map((horas) => [String(horas), `${horas} h`]) },
       ]} />
     </details>
-  </BarraFiltros>;
+    </BarraFiltros>
+  </>;
 }

@@ -478,28 +478,12 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
     return grupos;
   }, new Map())].map(([nombre, tareas]) => ({ nombre, tareas }));
 
-  const estadoCopiasCabecera = equipoActual
-    ? Number(equipoActual.errores_pendientes || 0) > 0
-      ? `${equipoActual.errores_pendientes} ${Number(equipoActual.errores_pendientes) === 1 ? 'fallo de copia' : 'fallos de copia'}`
-      : equipoActual.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin copias recibidas'
+  const ultimaCopiaFicha = equipoActual
+    ? equipoActual.ultima_copia || historial[0]?.fecha || (historialFallo ? 'No disponible' : cargandoHistorial ? 'Consultando…' : 'Sin copias recibidas')
     : '';
-  const estadoAgenteCabecera = !equipoActual?.tiene_monitor ? 'Sin agente'
-    : equipoActual.sin_informe ? 'Sin informe >24 h' : cargandoMonitor ? 'Consultando informe…'
-      : falloMonitor ? 'Informe no disponible'
-        : detalleMonitor?.monitor?.timestampUtc ? `Último informe ${fechaLocal(detalleMonitor.monitor.timestampUtc)}`
-          : 'Sin informe';
-  const resumenFicha = equipoActual && (<div className="equipo-resumen-grid equipo-resumen-compacto" aria-label="Resumen del equipo">
-        <div><span>Cliente</span><strong>{clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar'}</strong></div>
-        <div><span>Datos recibidos</span><strong className="equipo-fuentes">
-          {equipoActual.tiene_copias && <span className="equipo-fuente">Copias</span>}
-          {equipoActual.tiene_monitor && <span className="equipo-fuente">Agente de Monitorización</span>}
-          {!equipoActual.tiene_copias && !equipoActual.tiene_monitor && <span>Sin datos</span>}
-        </strong></div>
-        <div><span>Tipo / programa</span><strong>{unir(equipoActual.tipo ? TIPOS[equipoActual.tipo] : null, equipoActual.programa, equipoActual.software) || 'No especificado'}</strong></div>
-        <div><span>Última copia</span><strong>{equipoActual.ultima_copia || historial[0]?.fecha || (historialFallo ? 'No disponible' : cargandoHistorial ? 'Consultando…' : 'Sin copias recibidas')}</strong></div>
-        {equipoActual.tiene_monitor && <div><span>Último informe del agente</span><strong>{detalleMonitor?.monitor?.timestampUtc
-          ? fechaLocal(detalleMonitor.monitor.timestampUtc) : cargandoMonitor ? 'Consultando…' : falloMonitor ? 'No disponible' : 'Sin informes'}</strong></div>}
-      </div>);
+  const ultimoInformeFicha = !equipoActual?.tiene_monitor ? 'Sin agente'
+    : cargandoMonitor ? 'Consultando…' : falloMonitor ? 'No disponible'
+      : detalleMonitor?.monitor?.timestampUtc ? fechaLocal(detalleMonitor.monitor.timestampUtc) : 'Sin informes';
   const configuracionFicha = equipoActual && <>
     <section className="equipo-asignacion" aria-labelledby="titulo-asignacion-equipo">
         <div className="equipo-asignacion-heading">
@@ -629,7 +613,9 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
   </div>;
   const monitorFicha = equipoActual && <MonitorDetalle equipo={equipoActual} datos={detalleMonitor}
                   cargando={cargandoMonitor} error={falloMonitor} esAdmin={admin}
-                  clienteNombre={clienteAsignadoActual?.nombre || ''} />;
+                  clienteNombre={clienteAsignadoActual?.nombre || ''}
+                  eventos={<Eventos key={equipoActual.id} equipoId={equipoActual.id}
+                    equipoNombre={equipoActual.nombre} integrado />} />;
 
   return <div className="clientes-page">
     <section className={`mapeo-panel${equipoActual ? ' equipo-panel-detalle' : ''}`} aria-labelledby="titulo-mapeo">
@@ -640,9 +626,8 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
           : clienteActual ? clienteActual.nombre : 'Clientes'}
         description={equipoActual
           ? <span className="equipo-identidad-meta">
-            <span>{unir(clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar', equipoActual.software, equipoActual.tipo ? TIPOS[equipoActual.tipo] : null)}</span>
-            <span className={`equipo-identidad-status${Number(equipoActual.errores_pendientes || 0) > 0 ? ' has-errors' : equipoActual.tiene_copias ? ' is-ok' : ''}`}>{estadoCopiasCabecera}</span>
-            <span className={`equipo-identidad-status${equipoActual.sin_informe ? ' has-warning' : equipoActual.tiene_monitor && detalleMonitor?.monitor?.timestampUtc ? ' is-ok' : ''}`}>{estadoAgenteCabecera}</span>
+            <span>{unir(clienteAsignadoActual?.nombre || equipoActual.cliente || 'Sin asignar',
+              equipoActual.programa, equipoActual.software, equipoActual.tipo ? TIPOS[equipoActual.tipo] : null) || 'Sin datos de identificación'}</span>
           </span>
           : clienteActual ? `${equiposCliente.length} equipos · ${totalServidores} servidores`
             : 'Clientes, asignaciones y equipos.'}
@@ -773,9 +758,9 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
 
           {equipoActual && <FichaEquipo key={equipoActual.id} equipo={equipoActual} pestana={pestana}
             onCambiar={(tab) => onNavigate(`/clientes/${encodeURIComponent(String(clienteAbierto))}/equipos/${equipoActual.id}${tab === 'resumen' ? '' : `?tab=${tab}`}`, { replace: true })}
-            resumen={resumenFicha} copias={copiasFicha} monitor={monitorFicha} configuracion={configuracionFicha}
-            datosMonitor={detalleMonitor} cargandoMonitor={cargandoMonitor} errorMonitor={falloMonitor}
-            eventos={<Eventos key={equipoActual.id} equipoId={equipoActual.id} integrado />} />}
+            ultimaCopia={ultimaCopiaFicha} ultimoInforme={ultimoInformeFicha}
+            copias={copiasFicha} monitor={monitorFicha} configuracion={configuracionFicha}
+            datosMonitor={detalleMonitor} cargandoMonitor={cargandoMonitor} errorMonitor={falloMonitor} />}
 
         </>
       )}

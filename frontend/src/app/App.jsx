@@ -310,7 +310,10 @@ export default function App() {
                 <button className="btn sec" onClick={() => copias.cargar()}>Reintentar</button>
               </div>
             )}
-            <Filtros filtro={filtro} setFiltro={setFiltro} n={n} f={f} setF={setF} resultados={rows.length} total={data.length} softwares={softwaresCopia} />
+            <Filtros filtro={filtro} setFiltro={setFiltro} n={n} f={f} setF={setF} resultados={rows.length}
+              total={data.length} totalCopias={Math.max(0, data.length - Number(n.sc || 0))}
+              metricasDisponibles={data.length > 0 || (!copias.cargando && !copias.fallo)}
+              softwares={softwaresCopia} onNavigate={navegar} />
             {copias.truncado && <div className="estado-alertas" role="status">Este intervalo contiene más de 3.000 copias; se muestran las 3.000 más recientes. Reduce el rango de fechas para ver el resto.</div>}
             <Tabla sinCopia={filtro === 'sin'} rows={paginaCopias.items} cargando={copias.cargando} error={copias.fallo}
               onOpen={abrir} rep={rep} horas={f.horas} claveEquipo={claveEquipo} />

@@ -37,7 +37,7 @@ function Nivel({ nivel }) {
   return <span className={`evento-nivel ${estilo}`}>{etiqueta}</span>;
 }
 
-export default function Eventos({ equipoId = null, integrado = false }) {
+export default function Eventos({ equipoId = null, equipoNombre: nombreEquipo = '', integrado = false }) {
   const [buscar, setBuscar] = useState('');
   const [q, setQ] = useState('');
   const [nivel, setNivel] = useState('all');
@@ -129,7 +129,7 @@ export default function Eventos({ equipoId = null, integrado = false }) {
   const eventos = resultado?.eventos || [];
   const total = resultado?.total || 0;
   const paginas = Math.max(1, Math.ceil(total / (resultado?.porPagina || POR_PAGINA)));
-  const equipoNombre = eventos[0]?.equipo || (equipoId ? `equipo #${equipoId}` : 'todos los equipos');
+  const equipoNombre = nombreEquipo || eventos[0]?.equipo || (equipoId ? `equipo #${equipoId}` : 'todos los equipos');
   const filtrosActivos = [
     ...(buscar.trim() ? [{ clave: 'q', etiqueta: `Búsqueda: ${buscar.trim()}` }] : []),
     ...(nivel !== 'all' ? [{ clave: 'nivel', etiqueta: `Nivel: ${niveles.find(([key]) => key === nivel)?.[1] || nivel}` }] : []),
@@ -299,11 +299,11 @@ export default function Eventos({ equipoId = null, integrado = false }) {
   };
 
   return (
-    <section className="eventos-page" aria-labelledby="eventos-title">
-      <PageHeading id="eventos-title" className="eventos-heading" eyebrow={integrado ? undefined : 'Monitor de equipos'} level={integrado ? 2 : 1}
-        title={equipoId ? `Eventos de ${equipoNombre}` : 'Eventos de Windows'}
+    <section className={`eventos-page${integrado ? ' eventos-integrado' : ''}`} aria-labelledby="eventos-title">
+      <PageHeading id="eventos-title" className="eventos-heading" eyebrow={integrado ? undefined : 'Monitor de equipos'} level={integrado ? 3 : 1}
+        title={integrado ? 'Historial de eventos' : equipoId ? `Eventos de ${equipoNombre}` : 'Eventos de Windows'}
         description={equipoId
-          ? 'Historial del equipo, con filtros por fecha, nivel y origen.'
+          ? integrado ? `Registros de Windows de ${equipoNombre}, filtrables por fecha, nivel y origen.` : 'Historial del equipo, con filtros por fecha, nivel y origen.'
           : 'Historial de eventos, filtrable por equipo, nivel y origen.'}
         actions={<>
           <div className="eventos-actualizacion" aria-live="polite">
@@ -314,7 +314,7 @@ export default function Eventos({ equipoId = null, integrado = false }) {
           <button className="btn" type="button" onClick={() => generarPdf(false)} disabled={exportando || !total}>{exportando ? 'Preparando PDF…' : 'Descargar PDF'}</button>
         </>} />
 
-      <BarraFiltros title="Filtrar eventos"
+      <BarraFiltros className={integrado ? 'eventos-filtros-integrados' : ''} title="Filtrar eventos"
         search={{ id: 'eventos-buscar', value: buscar, placeholder: 'Cliente, equipo, origen o mensaje',
           onChange: (event) => setBuscar(event.target.value) }}
         fields={[

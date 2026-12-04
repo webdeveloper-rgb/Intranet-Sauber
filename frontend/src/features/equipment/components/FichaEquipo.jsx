@@ -2,29 +2,44 @@ import { useEffect, useState } from 'react';
 import Icon from '../../../shared/ui/Icon';
 
 const TABS = [['resumen', 'Resumen', 'inicio'], ['copias', 'Copias', 'copias'],
-  ['monitor', 'Monitorización', 'equipos'], ['eventos', 'Eventos', 'eventos'], ['configuracion', 'Configuración', 'settings']];
+  ['diagnostico', 'Diagnóstico', 'eventos'], ['configuracion', 'Configuración', 'settings']];
 
 /** Organiza las funciones existentes sin perder los borradores al cambiar de pestaña. */
-export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, resumen, copias, monitor, configuracion,
-  eventos, datosMonitor, cargandoMonitor, errorMonitor }) {
-  const actual = TABS.some(([key]) => key === pestana) ? pestana : 'resumen';
+export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ultimaCopia, ultimoInforme, copias, monitor, configuracion,
+  datosMonitor, cargandoMonitor, errorMonitor }) {
+  const pestanaCanonica = ['monitor', 'eventos'].includes(pestana) ? 'diagnostico' : pestana;
+  const actual = TABS.some(([key]) => key === pestanaCanonica) ? pestanaCanonica : 'resumen';
   const [visitadas, setVisitadas] = useState([actual]);
   useEffect(() => { setVisitadas((prev) => prev.includes(actual) ? prev : [...prev, actual]); }, [actual]);
-  const alertas = datosMonitor?.alertas || [];
+  const alertas = Array.isArray(datosMonitor?.alertas) ? datosMonitor.alertas
+    : Array.isArray(equipo.alertas) ? equipo.alertas : null;
   const errores = Number(equipo.errores_pendientes || 0);
-  const eventosWindows = Number(datosMonitor?.eventos_windows || 0);
+  const eventosWindows = datosMonitor?.eventos_windows;
+  const eventosWindowsDisponibles = eventosWindows !== null && eventosWindows !== undefined && Number.isFinite(Number(eventosWindows));
+  const eventosWindowsCount = eventosWindowsDisponibles ? Number(eventosWindows) : null;
+  const diagnosticoIncompleto = alertas === null || !eventosWindowsDisponibles;
+  const alertaCritica = alertas?.some((alerta) => alerta.severidad === 'critical');
   const estadoCopias = errores ? `${errores} ${errores === 1 ? 'fallo registrado' : 'fallos registrados'}`
     : equipo.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin copias recibidas';
-  const estadoMonitor = cargandoMonitor ? 'Consultando el último informe…' : errorMonitor ? 'Estado no disponible'
-    : !equipo.tiene_monitor ? 'Sin agente de monitorización'
+  const estadoMonitor = !equipo.tiene_monitor ? 'Sin agente de monitorización'
+    : cargandoMonitor ? 'Consultando el último informe…' : errorMonitor ? 'Estado no disponible'
       : !datosMonitor?.monitor ? 'Informe no disponible'
-        : alertas.length ? `${alertas.length} ${alertas.length === 1 ? 'alerta activa' : 'alertas activas'}`
-          : 'Sin alertas de hardware activas';
-  const estadoEventos = !equipo.tiene_monitor ? 'Sin agente de monitorización'
-    : cargandoMonitor ? 'Consultando eventos…' : errorMonitor ? 'Estado no disponible'
-      : !datosMonitor?.monitor ? 'Informe no disponible'
-        : eventosWindows ? `${eventosWindows} ${eventosWindows === 1 ? 'error detectado' : 'errores detectados'}`
-          : 'Sin errores de Windows detectados';
+        : alertaCritica ? `${alertas.length} ${alertas.length === 1 ? 'alerta crítica activa' : 'alertas activas, incluida una crítica'}`
+          : alertas?.length ? `${alertas.length} ${alertas.length === 1 ? 'alerta activa' : 'alertas activas'}`
+            : eventosWindowsCount > 0 ? `${eventosWindowsCount} ${eventosWindowsCount === 1 ? 'error de Windows' : 'errores de Windows'}`
+              : diagnosticoIncompleto ? 'Diagnóstico parcial; conteos no disponibles' : 'Sin alertas de hardware activas';
+  const estadoDiagnostico = !equipo.tiene_monitor ? 'desconocido'
+    : cargandoMonitor ? 'pendiente'
+      : errorMonitor || !datosMonitor?.monitor ? 'desconocido'
+        : alertaCritica || eventosWindowsCount > 0 ? 'error'
+          : alertas?.length ? 'aviso'
+            : diagnosticoIncompleto ? 'desconocido' : 'correcto';
+  const detalleDiagnostico = [
+    alertas === null ? 'Alertas de hardware: no disponibles'
+      : `${alertas.length} ${alertas.length === 1 ? 'alerta de hardware' : 'alertas de hardware'}`,
+    !eventosWindowsDisponibles ? 'Eventos de Windows: no disponibles'
+      : `${eventosWindowsCount.toLocaleString('es-ES')} ${eventosWindowsCount === 1 ? 'error de Windows' : 'errores de Windows'}`,
+  ].join(' · ');
   const teclado = (event, index) => {
     let siguiente;
     if (event.key === 'ArrowRight') siguiente = (index + 1) % TABS.length;
@@ -36,51 +51,40 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, re
     onCambiar(TABS[siguiente][0]);
     event.currentTarget.parentElement.querySelectorAll('[role="tab"]')[siguiente]?.focus();
   };
-  const sinAgente = <div className="empty-state"><strong>Sin datos de monitorización</strong>
-    <span>Aún no se ha recibido un informe del agente para este equipo.</span></div>;
+  const sinAgente = <div className="empty-state"><strong>Sin agente de monitorización</strong>
+    <span>El equipo no tiene un agente asociado para recibir diagnósticos y eventos de Windows.</span></div>;
   const contenido = {
-    resumen: <>
-      {resumen}
-      <div className="ficha-operational-overview">
-        <section className="ficha-priority-panel" aria-labelledby="ficha-copias-estado">
-          <div className="ficha-priority-heading">
-            <div className="ficha-card-title"><Icon name="copias" /><h3 id="ficha-copias-estado">Copias de seguridad</h3></div>
-            <span className={`ficha-copy-state${errores ? ' has-errors' : ''}`}>{errores ? `${errores} ${errores === 1 ? 'fallo' : 'fallos'}` : equipo.tiene_copias ? 'Sin fallos registrados' : 'Sin copias recibidas'}</span>
-          </div>
-          <p className={errores ? 'ficha-estado-error' : ''}>{estadoCopias}</p>
-          <span className="ficha-muted">Consulta los errores y el historial de copias de este equipo.</span>
-          <button className="btn sec" type="button" onClick={() => onCambiar('copias')}>Ver historial de copias <Icon name="arrow" size={14} /></button>
-          {alertas.length > 0 && <div className="ficha-triage-alerts" aria-labelledby="ficha-alertas-titulo">
-            <div className="ficha-card-title"><Icon name="eventos" /><h3 id="ficha-alertas-titulo">Alertas de hardware</h3></div>
-            <ul className="ficha-alertas">{alertas.map((alerta, i) => <li key={alerta.id || i}>
-              <span className={`queue-priority ${alerta.severidad === 'critical' ? 'level-3' : 'level-2'}`}>{alerta.severidad === 'critical' ? 'Crítica' : 'Advertencia'}</span>
-              <div><strong>{alerta.titulo}</strong>{alerta.detalle && <p>{alerta.detalle}</p>}</div>
-            </li>)}</ul>
-          </div>}
-        </section>
-        <div className="ficha-secondary-status" aria-label="Estado de monitorización">
-          <section className="ficha-status-row" aria-labelledby="ficha-monitor-estado">
-            <div className="ficha-status-icon"><Icon name="equipos" /></div>
-            <div className="ficha-status-copy"><h3 id="ficha-monitor-estado">Monitorización</h3>
-              <p>{estadoMonitor}</p><span className="ficha-muted">Discos, capacidad y especificaciones del último informe.</span>
-              {errorMonitor && <span className="ficha-status-error" role="alert">{errorMonitor}</span>}
-            </div>
-            <button className="btn sec" type="button" onClick={() => onCambiar('monitor')}>Ver monitorización <Icon name="arrow" size={14} /></button>
-          </section>
-          <section className="ficha-status-row" aria-labelledby="ficha-windows-estado">
-            <div className="ficha-status-icon"><Icon name="eventos" /></div>
-            <div className="ficha-status-copy"><h3 id="ficha-windows-estado">Eventos de Windows</h3>
-              <p className={eventosWindows ? 'ficha-estado-error' : ''}>{estadoEventos}</p>
-              <span className="ficha-muted">Errores y eventos críticos recibidos desde el agente.</span>
-            </div>
-            <button className="btn sec" type="button" onClick={() => onCambiar('eventos')} disabled={!equipo.tiene_monitor}>Ver eventos <Icon name="arrow" size={14} /></button>
-          </section>
-        </div>
+    resumen: <section className="ficha-estado-operativo" aria-labelledby="ficha-estado-operativo-titulo">
+      <div className="ficha-estado-operativo-heading">
+        <h2 id="ficha-estado-operativo-titulo">Estado operativo</h2>
       </div>
-    </>,
+      <div className="ficha-estado-operativo-row">
+        <div className="ficha-estado-operativo-icon"><Icon name="copias" size={16} /></div>
+        <div className="ficha-estado-operativo-content">
+          <div className="ficha-estado-operativo-title">
+            <h3>Copias</h3>
+            <span className={`ficha-estado-operativo-status${errores ? ' error' : equipo.tiene_copias ? ' correcto' : ' desconocido'}`}>{estadoCopias}</span>
+          </div>
+          <p>Última recepción: <strong>{ultimaCopia || (equipo.tiene_copias ? 'No disponible' : 'Sin copias recibidas')}</strong></p>
+        </div>
+        <button className="btn sec" type="button" onClick={() => onCambiar('copias')}>Abrir Copias <Icon name="arrow" size={14} /></button>
+      </div>
+      <div className="ficha-estado-operativo-row">
+        <div className="ficha-estado-operativo-icon"><Icon name="eventos" size={16} /></div>
+        <div className="ficha-estado-operativo-content">
+          <div className="ficha-estado-operativo-title">
+            <h3>Diagnóstico</h3>
+            <span className={`ficha-estado-operativo-status ${estadoDiagnostico}`}>{estadoMonitor}</span>
+          </div>
+          <p>Último informe: <strong>{ultimoInforme || 'No disponible'}</strong></p>
+          <p className="ficha-estado-operativo-detail">{detalleDiagnostico}</p>
+          {errorMonitor && <span className="ficha-status-error" role="alert">{errorMonitor}</span>}
+        </div>
+        <button className="btn sec" type="button" onClick={() => onCambiar('diagnostico')}>Abrir Diagnóstico <Icon name="arrow" size={14} /></button>
+      </div>
+    </section>,
     copias,
-    monitor: equipo.tiene_monitor ? <>{monitor}{!datosMonitor?.monitor && !cargandoMonitor && !errorMonitor && sinAgente}</> : sinAgente,
-    eventos: equipo.tiene_monitor ? eventos : <div className="empty-state"><strong>Sin eventos del agente</strong><span>Los eventos de Windows estarán disponibles cuando el equipo envíe informes de monitorización.</span></div>,
+    diagnostico: equipo.tiene_monitor ? monitor : sinAgente,
     configuracion: <div className="ficha-configuracion">{configuracion}</div>,
   };
   return <div className="ficha-equipo">

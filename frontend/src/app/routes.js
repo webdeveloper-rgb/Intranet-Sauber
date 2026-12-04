@@ -68,9 +68,10 @@ export function leerRuta() {
     if (['sin-asignar', 'sin-satbk', 'cliente-inactivo'].includes(cliente) || /^\d+$/.test(cliente)) {
       const clienteId = /^\d+$/.test(cliente) ? Number(cliente) : cliente;
       const pathCliente = `/clientes/${encodeURIComponent(cliente)}`;
-      const tab = new URLSearchParams(window.location.search).get('tab');
+      const tabSolicitada = new URLSearchParams(window.location.search).get('tab');
+      const tab = ['monitor', 'eventos'].includes(tabSolicitada) ? 'diagnostico' : tabSolicitada;
       const copia = new URLSearchParams(window.location.search).get('copia');
-      const pestana = equipo && ['copias', 'monitor', 'eventos', 'configuracion'].includes(tab) ? tab : 'resumen';
+      const pestana = equipo && ['copias', 'diagnostico', 'configuracion'].includes(tab) ? tab : 'resumen';
       const copiaId = equipo && pestana === 'copias' && /^\d+$/.test(copia || '') ? Number(copia) : null;
       if (!equipo) {
         return { vista: 'equipos', clienteId: null, equipoId: null, copiaId: null,
