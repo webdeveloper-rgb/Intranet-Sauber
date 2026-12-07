@@ -1,459 +1,413 @@
+diff --git a/frontend/dev/preview/server.js b/frontend/dev/preview/server.js
+index 6b33d8a..235f48b 100644
+--- a/frontend/dev/preview/server.js
++++ b/frontend/dev/preview/server.js
+@@ -114,11 +114,16 @@ export default function previewDemo() {
+               cpus: [{ name: 'Intel Core i5', cores: 6, logicalProcessors: 12 }], ram: [], gpus: [], batteries: [],
+               disks: [{ model: 'SSD de demostración', sizeBytes: 512000000000, healthStatus: id === 1 ? 'Unhealthy' : 'Healthy', mediaType: 'SSD' }],
+               volumes: [{ drive: 'C:', sizeBytes: 500000000000, freeBytes: 150000000000 }],
+-              software: { available: true, installedPrograms: [
+-                { name: '7-Zip', version: '24.08', publisher: 'Igor Pavlov' },
+-                { name: 'Google Chrome', version: '131.0', publisher: 'Google LLC' },
+-                { name: 'Microsoft Office', version: '16.0', publisher: 'Microsoft Corporation' },
+-              ] },
++              software: { available: true, antivirusProducts: ['Windows Defender'], backupProducts: ['Veeam Agent'], windowsRelease: '23H2', installedPrograms: [
++                ['7-Zip', '24.08', 'Igor Pavlov'], ['Google Chrome', '131.0.6778.86', 'Google LLC'], ['Microsoft Office Profesional Plus 2021', '16.0.14332', 'Microsoft Corporation'],
++                ['Adobe Acrobat Reader', '24.005.20320', 'Adobe Inc.'], ['Mozilla Firefox', '133.0', 'Mozilla'], ['VLC media player', '3.0.21', 'VideoLAN'],
++                ['Veeam Agent for Microsoft Windows', '6.2.0.1002', 'Veeam Software Group GmbH'], ['TeamViewer', '15.60.5', 'TeamViewer Germany GmbH'], ['AnyDesk', '9.0.1', 'philandro Software GmbH'],
++                ['Notepad++', '8.7.1', 'Notepad++ Team'], ['WinRAR', '7.01', 'win.rar GmbH'], ['Zoom Workplace', '6.2.5', 'Zoom Video Communications, Inc.'],
++                ['Microsoft Teams', '24295.605.3225', 'Microsoft Corporation'], ['Microsoft Edge', '131.0.2903.70', 'Microsoft Corporation'], ['Java 8 Update 431', '8.0.4310.10', 'Oracle Corporation'],
++                ['Microsoft Visual C++ 2015-2022 Redistributable (x64)', '14.40.33810', 'Microsoft Corporation'], ['Microsoft .NET Runtime 8.0.11', '8.0.11.33824', 'Microsoft Corporation'],
++                ['Intel(R) Graphics Driver', '31.0.101.5186', 'Intel Corporation'], ['Realtek High Definition Audio Driver', '6.0.9549.1', 'Realtek Semiconductor Corp.'], ['PDFCreator', '5.2.1', 'pdfforge GmbH'],
++              ].map(([name, version, publisher]) => ({ name, version, publisher })) },
++
+             }, alertas: id === 1 ? [{ id: 1, severidad: 'critical', titulo: 'Disco con fallo SMART previsto', detalle: 'Alerta ficticia para revisar el diseño.' }] : [],
+           });
+         }
 diff --git a/frontend/src/features/equipment/components/MonitorDetalle.jsx b/frontend/src/features/equipment/components/MonitorDetalle.jsx
-index cd22498..42ed0fc 100644
+index 42ed0fc..e471ac4 100644
 --- a/frontend/src/features/equipment/components/MonitorDetalle.jsx
 +++ b/frontend/src/features/equipment/components/MonitorDetalle.jsx
-@@ -14,9 +14,9 @@ function Campo({ label, value, ayuda }) {
+@@ -1,4 +1,4 @@
+-import { useEffect, useState } from 'react';
++import { useEffect, useMemo, useState } from 'react';
+ import { api } from '../../../shared/api/client';
+ import { bytes, tiempoEncendido, espacioVolumen, graficasFisicas, fecha, productosSoftware, licenciaWindows } from '../lib/monitorFormatters';
+ import { generarPdfEquipo, generarPdfProgramasEquipo } from '../lib/monitorPdf';
+@@ -14,10 +14,10 @@ function Campo({ label, value, ayuda }) {
  
  const SUBTABS = [['salud', 'Salud'], ['hardware', 'Hardware'], ['software', 'Software'], ['eventos', 'Eventos de Windows']];
  
--function Tarjeta({ titulo, cuenta, children, ancha = false, mostrar = true }) {
-+function Tarjeta({ titulo, cuenta, children, ancha = false, una = false, mostrar = true }) {
+-function Tarjeta({ titulo, cuenta, children, ancha = false, una = false, mostrar = true }) {
++function Tarjeta({ titulo, cuenta, acciones, children, ancha = false, una = false, mostrar = true }) {
    if (!mostrar || !children) return null;
--  return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}`}>
-+  return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}${una ? ' una' : ''}`}>
-     <header><h4>{titulo}</h4>{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</header>
+   return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}${una ? ' una' : ''}`}>
+-    <header><h4>{titulo}</h4>{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</header>
++    <header><h4>{titulo}</h4><span className="monitor-tarjeta-extra">{acciones}{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</span></header>
      <div className="monitor-tarjeta-cuerpo">{children}</div>
    </article>;
-@@ -254,7 +254,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
-               </li>)}</ul>
-               : <p>Sin alertas de hardware activas.</p>}
-         </article>
--        <Tarjeta titulo="Agente de monitorización">
-+        <Tarjeta ancha titulo="Agente de monitorización">
-           <dl className="monitor-campos">
-             <Campo label="Versión del agente" value={monitor.agentVersion || 'No informada'} />
-             <Campo label="Modo de eventos aplicado" value={modoAgente === 'full' ? 'Auditoría Completa' : 'Estándar'} />
-@@ -284,21 +284,37 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
-         <Campo label="Tiempo encendido del PC al informe" value={tiempoEncendido(monitor.system?.lastBootUtc, monitor.timestampUtc)} ayuda="Tiempo desde el último arranque hasta el informe recibido. No son las horas acumuladas del disco." />
-       </dl>
-         </Tarjeta>
--        <Tarjeta titulo="Placa base y BIOS" mostrar={placaDisponible}>
--          <dl className="monitor-campos">
--            <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
--            <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
--          </dl>
--        </Tarjeta>
--        <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
--          <Lista items={monitor.cpus} render={(cpu) => <>
--            <Campo label="Modelo" value={cpu.name} />
--            <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
--            <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
--            <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
--          </>} />
--        </Tarjeta>
--        <Tarjeta titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
-+        <div className="monitor-par">
-+          <Tarjeta titulo="Placa base y BIOS" mostrar={placaDisponible}>
-+            <dl className="monitor-campos">
-+              <Campo label="Placa" value={[monitor.board?.manufacturer, monitor.board?.product].filter(Boolean).join(' · ')} />
-+              <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
-+            </dl>
-+          </Tarjeta>
-+          <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
-+            <Lista items={monitor.cpus} render={(cpu) => <>
-+              <Campo label="Modelo" value={cpu.name} />
-+              <Campo label="Núcleos / procesadores lógicos" value={[cpu.cores, cpu.logicalProcessors].filter((v) => v != null).join(' / ')} />
-+              <Campo label="Frecuencia máxima" value={cpu.maxClockMHz != null ? `${cpu.maxClockMHz} MHz` : null} />
-+              <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
-+            </>} />
-+          </Tarjeta>
+ }
+@@ -41,6 +41,60 @@ function Lista({ items, render }) {
+ }
+ 
+ 
++const comparar = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
++const COLUMNAS_PROGRAMAS = [['name', 'Programa'], ['version', 'Versión'], ['publisher', 'Fabricante']];
++
++function ListadoProgramas({ programas, equipo, clienteNombre, monitor }) {
++  const [filtro, setFiltro] = useState('');
++  const [orden, setOrden] = useState({ campo: 'name', dir: 1 });
++  const [generando, setGenerando] = useState(false);
++  const [error, setError] = useState('');
++  const lista = Array.isArray(programas) ? programas : null;
++  const visibles = useMemo(() => {
++    if (!lista) return [];
++    const q = filtro.trim().toLowerCase();
++    const filtrados = q ? lista.filter((p) => [p.name, p.version, p.publisher].some((v) => String(v ?? '').toLowerCase().includes(q))) : lista;
++    return [...filtrados].sort((a, b) => comparar(a[orden.campo], b[orden.campo]) * orden.dir || comparar(a.name, b.name));
++  }, [lista, filtro, orden]);
++  const ordenarPor = (campo) => setOrden((prev) => ({ campo, dir: prev.campo === campo ? -prev.dir : 1 }));
++  const descargar = async () => {
++    setError('');
++    setGenerando(true);
++    try { await generarPdfProgramasEquipo({ equipo, clienteNombre, monitor }); }
++    catch (e) { setError(e.message || 'No se pudo generar el PDF.'); }
++    finally { setGenerando(false); }
++  };
++  const boton = lista?.length > 0 && <button type="button" className="btn sec monitor-tarjeta-boton" onClick={descargar} disabled={generando}>
++    {generando ? 'Generando…' : 'Descargar PDF'}</button>;
++  return <Tarjeta ancha titulo="Programas instalados" cuenta={lista ? lista.length.toLocaleString('es-ES') : null} acciones={boton}>
++    {lista === null
++      ? <p className="monitor-programas-vacio">El agente todavía no ha enviado la lista de programas.</p>
++      : lista.length === 0
++        ? <p className="monitor-programas-vacio">No se detectaron programas instalados.</p>
++        : <>
++          <div className="monitor-programas-barra">
++            <input type="search" value={filtro} onChange={(event) => setFiltro(event.target.value)}
++              placeholder="Buscar por nombre, versión o fabricante…" aria-label="Buscar programas instalados" />
++            <span role="status" aria-live="polite">{filtro ? `${visibles.length.toLocaleString('es-ES')} de ${lista.length.toLocaleString('es-ES')}` : `${lista.length.toLocaleString('es-ES')} programas`}</span>
++          </div>
++          {error && <div className="errbox" role="alert">{error}</div>}
++          <div className="monitor-programas-tabla" tabIndex={0} role="region" aria-label="Listado de programas instalados">
++            <table>
++              <thead><tr>{COLUMNAS_PROGRAMAS.map(([campo, etiqueta]) => <th key={campo} scope="col"
++                aria-sort={orden.campo === campo ? (orden.dir === 1 ? 'ascending' : 'descending') : 'none'}>
++                <button type="button" onClick={() => ordenarPor(campo)}>{etiqueta}
++                  <span aria-hidden="true">{orden.campo === campo ? (orden.dir === 1 ? '▲' : '▼') : ''}</span></button>
++              </th>)}</tr></thead>
++              <tbody>{visibles.length
++                ? visibles.map((p, i) => <tr key={`${p.name}-${p.version}-${i}`}>
++                  <td>{p.name || '—'}</td><td>{p.version || '—'}</td><td>{p.publisher || '—'}</td></tr>)
++                : <tr><td colSpan={3} className="monitor-programas-vacio">Ningún programa coincide con «{filtro}».</td></tr>}</tbody>
++            </table>
++          </div>
++        </>}
++  </Tarjeta>;
++}
++
+ function tiempoDesde(value, ahora) {
+   const timestamp = Date.parse(value || '');
+   if (!Number.isFinite(timestamp)) return null;
+@@ -291,6 +345,12 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+               <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
+             </dl>
+           </Tarjeta>
 +          <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
 +            <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
 +              <Campo label="Modelo" value={gpu.name} />
 +              <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
 +            </>} />
 +          </Tarjeta>
-+          <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
-+            <Lista items={monitor.batteries} render={(battery) => <>
-+              <Campo label="Batería" value={battery.name} />
-+              <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
-+              <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
-+              <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
-+            </>} />
-+          </Tarjeta>
-+        </div>
-+        <Tarjeta ancha titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
-           <Lista items={monitor.ram} render={(module) => <>
-             <Campo label="Ranura" value={module.slot} />
-             <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
-@@ -306,13 +322,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
-             <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
-           </>} />
-         </Tarjeta>
--        <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
--          <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
--            <Campo label="Modelo" value={gpu.name} />
--            <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+           <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
+             <Lista items={monitor.cpus} render={(cpu) => <>
+               <Campo label="Modelo" value={cpu.name} />
+@@ -299,10 +359,12 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+               <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
+             </>} />
+           </Tarjeta>
+-          <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
+-            <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
+-              <Campo label="Modelo" value={gpu.name} />
+-              <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
++          <Tarjeta titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
++            <Lista items={monitor.ram} render={(module) => <>
++              <Campo label="Ranura" value={module.slot} />
++              <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
++              <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
++              <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
+             </>} />
+           </Tarjeta>
+           <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
+@@ -314,14 +376,6 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+             </>} />
+           </Tarjeta>
+         </div>
+-        <Tarjeta ancha titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
+-          <Lista items={monitor.ram} render={(module) => <>
+-            <Campo label="Ranura" value={module.slot} />
+-            <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
+-            <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
+-            <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
 -          </>} />
 -        </Tarjeta>
--        <Tarjeta titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
-+        <Tarjeta ancha titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
+         <Tarjeta ancha titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
            <Lista items={monitor.disks} render={(disk) => <>
              <Campo label="Modelo" value={disk.model} />
-             <Campo label="Vida útil restante" value={disk.lifeLeftPercent != null ? `${disk.lifeLeftPercent}%` : 'No disponible'} />
-@@ -324,27 +334,19 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
-             <Campo label="Errores lectura / escritura" value={[disk.readErrorsTotal, disk.writeErrorsTotal].filter((v) => v != null).join(' / ')} />
-           </>} />
+@@ -353,6 +407,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
+         <Campo label="Licencia de Windows" value={licenciaWindows(monitor.software)} />
+       </dl>
          </Tarjeta>
--        <Tarjeta titulo="Volúmenes" cuenta={monitor.volumes?.length || 0} mostrar={monitor.volumes?.length >= 1}>
-+        <Tarjeta ancha titulo="Volúmenes" cuenta={monitor.volumes?.length || 0} mostrar={monitor.volumes?.length >= 1}>
-           <Lista items={monitor.volumes} render={(volume) => <>
-             <Campo label="Unidad" value={[volume.drive, volume.label].filter(Boolean).join(' · ')} />
-             <Campo label="Espacio libre / capacidad del volumen" value={espacioVolumen(volume)} ayuda="Espacio de esta unidad lógica. Se muestra aparte de la capacidad física del disco." />
-             <Campo label="Sistema de archivos" value={volume.fileSystem} />
-           </>} />
-         </Tarjeta>
--        <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
--          <Lista items={monitor.batteries} render={(battery) => <>
--            <Campo label="Batería" value={battery.name} />
--            <Campo label="Carga" value={battery.chargePercent != null ? `${battery.chargePercent}%` : null} />
--            <Campo label="Salud" value={battery.healthPercent != null ? `${battery.healthPercent}%` : null} />
--            <Campo label="Capacidad de diseño / actual" value={[bytes(battery.designCapacity), bytes(battery.fullChargeCapacity)].filter(Boolean).join(' / ')} />
--          </>} />
--        </Tarjeta>
++        <ListadoProgramas programas={monitor.software?.installedPrograms} equipo={equipo} clienteNombre={clienteNombre} monitor={monitor} />
        </div>
      </div>
  
-     <div role="tabpanel" id="monitor-panel-software" aria-labelledby="monitor-tab-software" className="monitor-subpanel" hidden={subtab !== 'software'}>
-       <div className="monitor-tarjetas">
--        <Tarjeta titulo="Software y protección" ancha>
-+        <Tarjeta titulo="Software y protección" ancha una>
-       <dl className="monitor-campos">
-         <Campo label="Antivirus detectado" value={productosSoftware(monitor.software, 'antivirusProducts')} ayuda="Combina productos registrados en el Centro de seguridad y nombres de aplicaciones conocidas." />
-         <Campo label="Software de copias detectado" value={productosSoftware(monitor.software, 'backupProducts')} />
 diff --git a/frontend/src/styles/dashboard.css b/frontend/src/styles/dashboard.css
-index 25630bb..1cec4d0 100644
+index 1cec4d0..616d3ad 100644
 --- a/frontend/src/styles/dashboard.css
 +++ b/frontend/src/styles/dashboard.css
-@@ -3237,26 +3237,40 @@ header.app-header.dashboard-topbar {
- 
- /* ============================================================
-    Diagnóstico: franja de indicadores + subpestañas + tarjetas
-+   Rejilla de 2 columnas iguales, separación única de 14px.
-    ============================================================ */
- .ficha-equipo .monitor-panel {
-+  --mon-gap: 14px;
-   display: grid;
--  gap: 14px;
-+  gap: var(--mon-gap);
-   min-width: 0;
+@@ -3443,12 +3443,13 @@ header.app-header.dashboard-topbar {
+   margin: 0;
  }
  
-+.ficha-equipo .monitor-heading {
+-.ficha-equipo .monitor-tarjeta.ancha .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
++.ficha-equipo .monitor-tarjeta.ancha .monitor-campos,
++.ficha-equipo .monitor-par > .monitor-tarjeta:last-child:nth-child(odd) .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+ .ficha-equipo .monitor-tarjeta.una .monitor-campos { grid-template-columns: 1fr; }
+ 
+ .ficha-equipo .monitor-tarjeta .monitor-campo {
+   display: grid;
+-  grid-template-columns: minmax(110px, 40%) minmax(0, 1fr);
++  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+   align-items: baseline;
+   gap: 4px 14px;
+   min-height: 40px;
+@@ -3473,7 +3474,10 @@ header.app-header.dashboard-topbar {
+ }
+ 
+ .ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+-.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) { grid-column: 1 / -1; }
++.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) {
++  grid-column: 1 / -1;
++  grid-template-columns: repeat(2, minmax(0, 1fr));
++}
+ 
+ .ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
+   grid-template-columns: 1fr;
+@@ -3485,11 +3489,13 @@ header.app-header.dashboard-topbar {
+   background: var(--bg);
+ }
+ 
+-.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
++.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child,
++.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child:nth-child(odd) > .monitor-campo:nth-last-child(-n+2):nth-child(odd) { border-bottom-color: transparent; }
+ 
+ /* En tarjetas pequeñas (pares) los elementos van apilados y sin caja doble */
+ .ficha-equipo .monitor-par .monitor-lista > .monitor-campos { padding: 0; border: 0; background: transparent; }
+ .ficha-equipo .monitor-par .monitor-lista { gap: 0; padding: 0; }
++.ficha-equipo .monitor-par .monitor-lista > .monitor-campos + .monitor-campos { margin-top: 6px; padding-top: 6px; border-top: 2px solid var(--bd); }
+ 
+ /* Alertas */
+ .ficha-equipo .monitor-alertas.monitor-tarjeta {
+@@ -3515,6 +3521,9 @@ header.app-header.dashboard-topbar {
+ 
+ .ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li {
+   display: grid;
++  grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
++  align-items: baseline;
++  gap: 4px 16px;
+   gap: 2px;
+   padding: 11px 0;
+   border-bottom: 1px solid var(--bd);
+@@ -3547,3 +3556,192 @@ header.app-header.dashboard-topbar {
+   .ficha-equipo .monitor-kpi strong { font-size: 14px; }
+   .ficha-equipo .monitor-tarjeta .monitor-campo { grid-template-columns: 1fr; gap: 2px; }
+ }
++
++/* Listado de programas instalados (pestaña Software) */
++.ficha-equipo .monitor-tarjeta-extra { display: inline-flex; align-items: center; gap: 10px; }
++.ficha-equipo .monitor-tarjeta-boton { min-height: 28px; padding: 3px 10px; font-size: 12px; }
++
++.ficha-equipo .monitor-programas-barra {
 +  display: flex;
 +  align-items: center;
 +  justify-content: space-between;
 +  gap: 12px;
-+  min-height: 36px;
++  padding: 10px 0;
 +}
 +
-+.ficha-equipo .monitor-heading h3 { margin: 0; }
-+
-+/* Indicadores: 4 columnas iguales, misma altura */
- .ficha-equipo .monitor-kpis {
-   display: grid;
-   grid-template-columns: repeat(4, minmax(0, 1fr));
--  gap: 10px;
-+  gap: var(--mon-gap);
- }
- 
- .ficha-equipo .monitor-kpi {
-   --kpi: var(--mut);
-   display: grid;
--  gap: 2px;
--  align-content: start;
-+  grid-template-rows: auto 1fr auto;
-+  gap: 3px;
-   min-width: 0;
--  padding: 11px 13px 11px 15px;
-+  min-height: 82px;
-+  padding: 12px 14px 12px 16px;
-   border: 1px solid var(--bd);
-   border-left: 3px solid var(--kpi);
-   border-radius: 10px;
-@@ -3276,34 +3290,33 @@ header.app-header.dashboard-topbar {
-   transition: border-color var(--transition-fast), transform var(--transition-fast);
- }
- 
--.ficha-equipo button.monitor-kpi:hover {
--  border-color: var(--kpi);
--  transform: translateY(-1px);
--}
-+.ficha-equipo button.monitor-kpi:hover { border-color: var(--kpi); transform: translateY(-1px); }
-+.ficha-equipo button.monitor-kpi:focus-visible,
-+.ficha-equipo .monitor-subtabs > button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
- 
- .ficha-equipo .monitor-kpi-etiqueta {
-   color: var(--mut);
-   font-size: 11px;
-   font-weight: 600;
--  letter-spacing: .02em;
-+  letter-spacing: .03em;
-   text-transform: uppercase;
- }
- 
- .ficha-equipo .monitor-kpi strong {
-+  align-self: start;
-   color: var(--heading);
--  font-size: 15px;
--  line-height: 1.25;
-+  font-size: 16px;
-+  line-height: 1.2;
-   overflow-wrap: anywhere;
- }
- 
--.ficha-equipo .monitor-kpi small {
--  color: var(--mut);
--  font-size: 11px;
--}
-+.ficha-equipo .monitor-kpi small { color: var(--mut); font-size: 11px; min-height: 14px; }
- 
--/* Subpestañas (estilo segmentado, más ligero que las pestañas principales) */
-+/* Subpestañas: 4 columnas iguales */
- .ficha-equipo .monitor-subtabs {
--  display: flex;
-+  display: grid;
-+  grid-auto-flow: column;
-+  grid-auto-columns: minmax(max-content, 1fr);
-   gap: 4px;
-   padding: 4px;
-   overflow-x: auto;
-@@ -3318,11 +3331,10 @@ header.app-header.dashboard-topbar {
- .ficha-equipo .monitor-subtabs > button {
-   display: inline-flex;
-   align-items: center;
--  gap: 7px;
--  flex: 1 0 auto;
-   justify-content: center;
--  min-height: 34px;
--  padding: 6px 14px;
-+  gap: 7px;
++.ficha-equipo .monitor-programas-barra input {
++  flex: 1 1 auto;
++  max-width: 420px;
 +  min-height: 36px;
-+  padding: 6px 16px;
-   border: 0;
-   border-radius: 7px;
-   background: transparent;
-@@ -3344,33 +3356,45 @@ header.app-header.dashboard-topbar {
- }
- 
- .ficha-equipo .monitor-subtab-count {
--  min-width: 18px;
-+  min-width: 20px;
-   padding: 1px 6px;
-   border-radius: var(--radius-pill);
-   background: var(--wab);
-   color: var(--wa);
-   font-size: 11px;
-   font-weight: 700;
-+  line-height: 1.5;
-   text-align: center;
- }
- 
--.ficha-equipo .monitor-subtab-count.error {
--  background: var(--erb);
--  color: var(--er);
--}
-+.ficha-equipo .monitor-subtab-count.error { background: var(--erb); color: var(--er); }
- 
--.ficha-equipo .monitor-subpanel[hidden] { display: none; }
- .ficha-equipo .monitor-subpanel { min-width: 0; }
-+.ficha-equipo .monitor-subpanel[hidden] { display: none; }
- 
--/* Rejilla de tarjetas */
-+/* Contenedores: una columna de tarjetas anchas; los pares son 2 columnas iguales */
- .ficha-equipo .monitor-tarjetas {
-   display: grid;
--  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
--  gap: 12px;
--  align-items: start;
-+  gap: var(--mon-gap);
-+  min-width: 0;
++  padding: 6px 12px;
++  border: 1px solid var(--bd);
++  border-radius: 8px;
++  background: var(--bg);
++  color: var(--heading);
++  font: inherit;
++  font-size: 13px;
 +}
 +
-+.ficha-equipo .monitor-par {
-+  display: grid;
-+  grid-template-columns: repeat(2, minmax(0, 1fr));
-+  gap: var(--mon-gap);
-+  align-items: stretch;
- }
- 
-+.ficha-equipo .monitor-par:empty { display: none; }
++.ficha-equipo .monitor-programas-barra input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
++.ficha-equipo .monitor-programas-barra > span { color: var(--mut); font-size: 12px; white-space: nowrap; }
 +
-+/* Si el número de tarjetas es impar, la última ocupa todo el ancho: nunca queda un hueco */
-+.ficha-equipo .monitor-par > .monitor-tarjeta:last-child:nth-child(odd) { grid-column: 1 / -1; }
-+
-+/* Tarjeta */
- .ficha-equipo .monitor-tarjeta {
-+  display: flex;
-+  flex-direction: column;
-   min-width: 0;
-   border: 1px solid var(--bd);
-   border-radius: 11px;
-@@ -3379,14 +3403,13 @@ header.app-header.dashboard-topbar {
-   overflow: hidden;
- }
- 
--.ficha-equipo .monitor-tarjeta.ancha { grid-column: 1 / -1; }
--
- .ficha-equipo .monitor-tarjeta > header {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   gap: 10px;
--  padding: 10px 14px;
-+  min-height: 42px;
-+  padding: 0 16px;
-   border-bottom: 1px solid var(--bd);
-   background: var(--bg);
- }
-@@ -3399,59 +3422,128 @@ header.app-header.dashboard-topbar {
- }
- 
- .ficha-equipo .monitor-tarjeta-cuenta {
--  min-width: 20px;
--  padding: 1px 7px;
-+  min-width: 22px;
-+  padding: 1px 8px;
-   border-radius: var(--radius-pill);
-   background: var(--brand-s);
-   color: var(--brand-t);
-   font-size: 11px;
-   font-weight: 700;
-+  line-height: 1.5;
-   text-align: center;
- }
- 
--.ficha-equipo .monitor-tarjeta-cuerpo { padding: 12px 14px; }
-+.ficha-equipo .monitor-tarjeta-cuerpo { flex: 1; padding: 6px 16px 10px; }
- 
-+/* Campos: filas etiqueta | valor con ancho de etiqueta fijo para que todo quede alineado */
- .ficha-equipo .monitor-tarjeta .monitor-campos {
--  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
--  gap: 12px 18px;
-+  display: grid;
-+  grid-template-columns: 1fr;
-+  column-gap: 32px;
-+  margin: 0;
- }
- 
--.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
--  padding: 0 0 12px;
--  margin-bottom: 12px;
-+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-+.ficha-equipo .monitor-tarjeta.una .monitor-campos { grid-template-columns: 1fr; }
-+
-+.ficha-equipo .monitor-tarjeta .monitor-campo {
-+  display: grid;
-+  grid-template-columns: minmax(110px, 40%) minmax(0, 1fr);
-+  align-items: baseline;
-+  gap: 4px 14px;
-+  min-height: 40px;
-+  padding: 9px 0;
-+  border-bottom: 1px solid var(--bd);
- }
- 
--.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child {
--  padding-bottom: 0;
--  margin-bottom: 0;
-+.ficha-equipo .monitor-tarjeta .monitor-campo dt { margin: 0; color: var(--mut); font-size: 12px; }
-+.ficha-equipo .monitor-tarjeta .monitor-campo dd { margin: 0; color: var(--heading); font-size: 13px; overflow-wrap: anywhere; }
-+.ficha-equipo .monitor-tarjeta .monitor-campo dd small { display: block; margin-top: 3px; color: var(--mut); font-size: 11px; font-weight: 400; }
-+
-+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-campos > .monitor-campo:last-child,
-+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos > .monitor-campo:nth-last-child(-n+2):nth-child(odd),
-+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
-+
-+/* Listas (discos, RAM, volúmenes): elementos en 2 columnas iguales, cada uno en su caja */
-+.ficha-equipo .monitor-tarjeta .monitor-lista {
-+  display: grid;
-+  grid-template-columns: 1fr;
-+  gap: 12px;
-+  padding: 10px 0 4px;
- }
- 
--/* Alertas como tarjeta con acento lateral */
-+.ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-+.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) { grid-column: 1 / -1; }
-+
-+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
-+  grid-template-columns: 1fr;
-+  align-content: start;
-+  margin: 0;
-+  padding: 2px 14px;
++.ficha-equipo .monitor-programas-tabla {
++  max-height: 520px;
++  margin-bottom: 4px;
++  overflow: auto;
 +  border: 1px solid var(--bd);
 +  border-radius: 9px;
++}
++
++.ficha-equipo .monitor-programas-tabla table {
++  width: 100%;
++  border-collapse: collapse;
++  table-layout: fixed;
++  font-size: 13px;
++}
++
++.ficha-equipo .monitor-programas-tabla th,
++.ficha-equipo .monitor-programas-tabla td {
++  padding: 8px 14px;
++  text-align: left;
++  overflow-wrap: anywhere;
++  vertical-align: top;
++}
++
++.ficha-equipo .monitor-programas-tabla th:nth-child(1),
++.ficha-equipo .monitor-programas-tabla td:nth-child(1) { width: 48%; }
++.ficha-equipo .monitor-programas-tabla th:nth-child(2),
++.ficha-equipo .monitor-programas-tabla td:nth-child(2) { width: 18%; }
++
++.ficha-equipo .monitor-programas-tabla thead th {
++  position: sticky;
++  top: 0;
++  z-index: 1;
++  padding: 0;
++  border-bottom: 1px solid var(--bd);
 +  background: var(--bg);
 +}
 +
-+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
-+
-+/* En tarjetas pequeñas (pares) los elementos van apilados y sin caja doble */
-+.ficha-equipo .monitor-par .monitor-lista > .monitor-campos { padding: 0; border: 0; background: transparent; }
-+.ficha-equipo .monitor-par .monitor-lista { gap: 0; padding: 0; }
-+
-+/* Alertas */
- .ficha-equipo .monitor-alertas.monitor-tarjeta {
-+  --acento: var(--ok);
-   padding: 0;
--  border-left: 3px solid var(--ok);
-+  border-color: var(--bd);
-+  background: var(--card);
-+  box-shadow: inset 3px 0 0 var(--acento), var(--sh);
- }
- 
--.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { border-left-color: var(--wa); }
--.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { border-left-color: var(--er); }
-+.ficha-equipo .monitor-alertas.monitor-tarjeta.aviso { --acento: var(--wa); }
-+.ficha-equipo .monitor-alertas.monitor-tarjeta.critica { --acento: var(--er); }
-+.ficha-equipo .monitor-alertas.monitor-tarjeta > header { background: var(--bg); }
-+.ficha-equipo .monitor-alertas.monitor-tarjeta > p { margin: 0; padding: 14px 16px; }
- 
--.ficha-equipo .monitor-alertas.monitor-tarjeta > p,
- .ficha-equipo .monitor-alertas.monitor-tarjeta > ul {
-+  display: grid;
-+  gap: 0;
-   margin: 0;
--  padding: 12px 14px;
-+  padding: 0 16px;
-+  list-style: none;
++.ficha-equipo .monitor-programas-tabla thead button {
++  display: flex;
++  align-items: center;
++  justify-content: flex-start;
++  gap: 6px;
++  width: 100%;
++  padding: 9px 14px;
++  border: 0;
++  background: transparent;
++  color: var(--mut);
++  font: inherit;
++  font-size: 11px;
++  font-weight: 700;
++  letter-spacing: .03em;
++  text-transform: uppercase;
++  cursor: pointer;
 +}
 +
-+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li {
-+  display: grid;
-+  gap: 2px;
-+  padding: 11px 0;
-+  border-bottom: 1px solid var(--bd);
- }
- 
--.ficha-equipo .monitor-alertas.monitor-tarjeta > ul { list-style: none; display: grid; gap: 10px; }
-+.ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li:last-child { border-bottom: 0; }
++.ficha-equipo .monitor-programas-tabla thead button:hover { color: var(--heading); }
++.ficha-equipo .monitor-programas-tabla th[aria-sort="ascending"] button,
++.ficha-equipo .monitor-programas-tabla th[aria-sort="descending"] button { color: var(--brand-t); }
++.ficha-equipo .monitor-programas-tabla tbody tr + tr td { border-top: 1px solid var(--bd); }
++.ficha-equipo .monitor-programas-tabla tbody tr:hover td { background: var(--brand-s); }
++.ficha-equipo .monitor-programas-tabla td:first-child { color: var(--heading); font-weight: 550; }
++.ficha-equipo .monitor-programas-tabla td:not(:first-child) { color: var(--mut); }
++.ficha-equipo .monitor-programas-vacio { margin: 0; padding: 14px 0; color: var(--mut); font-size: 13px; text-align: center; }
 +
-+/* Errores de lectura dentro de la tarjeta del agente */
-+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-errores,
-+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-sin-errores,
-+.ficha-equipo .monitor-tarjeta-cuerpo > .monitor-agent-errores-vacios {
-+  display: block;
-+  margin: 12px 0 4px;
-+  font-size: 12px;
++@media (max-width: 700px) {
++  .ficha-equipo .monitor-programas-barra { flex-direction: column; align-items: stretch; }
++  .ficha-equipo .monitor-programas-barra input { max-width: none; }
++  .ficha-equipo .monitor-programas-tabla th:nth-child(3),
++  .ficha-equipo .monitor-programas-tabla td:nth-child(3) { display: none; }
++  .ficha-equipo .monitor-programas-tabla th:nth-child(1),
++  .ficha-equipo .monitor-programas-tabla td:nth-child(1) { width: 56%; }
++  .ficha-equipo .monitor-programas-tabla th:nth-child(2),
++  .ficha-equipo .monitor-programas-tabla td:nth-child(2) { width: 44%; }
 +}
- 
--/* Eventos: sin borde superior heredado de la antigua "zona" */
-+/* Eventos */
- .ficha-equipo .monitor-subpanel.monitor-zona-eventos { padding: 0; border: 0; }
--.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: 12px; }
-+.ficha-equipo .monitor-subpanel.monitor-zona-eventos > .eventos-integrado { margin-top: var(--mon-gap); }
- 
- @media (max-width: 900px) {
-   .ficha-equipo .monitor-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-+  .ficha-equipo .monitor-par,
-+  .ficha-equipo .monitor-tarjeta.ancha .monitor-campos,
-+  .ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: 1fr; }
- }
- 
- @media (max-width: 480px) {
--  .ficha-equipo .monitor-kpis { grid-template-columns: minmax(0, 1fr); }
--  .ficha-equipo .monitor-subtabs > button { padding: 6px 11px; }
-+  .ficha-equipo .monitor-kpi { min-height: 74px; padding: 10px 11px 10px 13px; }
-+  .ficha-equipo .monitor-kpi strong { font-size: 14px; }
-+  .ficha-equipo .monitor-tarjeta .monitor-campo { grid-template-columns: 1fr; gap: 2px; }
- }
++
++/* ============================================================
++   Pulido general de la interfaz
++   Capa final: tablas, filtros, paginador, foco y navegación.
++   ============================================================ */
++
++/* Foco visible y coherente en todo el proyecto */
++:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
++  outline: 2px solid var(--brand);
++  outline-offset: 2px;
++}
++
++/* Menú lateral: una línea por opción y el punto de activo siempre a la derecha */
++.sidebar-nav a { gap: 12px; white-space: nowrap; }
++.sidebar-nav a .nav-active-dot { flex: none; margin-left: auto; }
++
++/* Controles de formulario: misma altura y fondo en todos los filtros */
++.filter-bar-controls input,
++.filter-bar-controls select {
++  min-height: 38px;
++  background-color: var(--card);
++}
++
++.filter-bar-controls input::placeholder { color: var(--mut); opacity: .85; }
++
++/* Equipos: rejilla de filtros de 4 columnas iguales (buscador ocupa 2) */
++@media (min-width: 1101px) {
++  .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
++}
++
++/* Tablas: separación interna uniforme y resalte al pasar el ratón */
++.eventos-table th, .eventos-table td,
++.informe-tabla th, .informe-tabla td { padding: 11px 14px; vertical-align: top; }
++
++.equipos-table tbody tr:hover td,
++.eventos-table tbody tr:hover td,
++.informe-tabla tbody tr:hover td,
++.wrap tbody tr:hover td { background: color-mix(in srgb, var(--brand-s) 45%, transparent); }
++
++/* Equipos: la tabla cabe en su tarjeta y el botón de acción no se corta */
++@media (min-width: 761px) {
++  .equipos-table { min-width: 940px; }
++  .equipos-table th:nth-child(1) { width: 17%; }
++  .equipos-table th:nth-child(2) { width: 15%; }
++  .equipos-table th:nth-child(3) { width: 21%; }
++  .equipos-table th:nth-child(4) { width: 16%; }
++  .equipos-table th:nth-child(5) { width: 17%; }
++  .equipos-table th:nth-child(6) { width: 14%; min-width: 128px; }
++  .equipos-table td:last-child { white-space: nowrap; }
++}
++
++/* Informe de copias: el motivo recupera espacio y el resto de columnas son compactas */
++.wrap > table.informe-tabla:not(.sin-copia-table) { min-width: 1400px; table-layout: fixed; }
++.informe-tabla th, .informe-tabla td, .equipos-table th, .equipos-table td, .eventos-table th, .eventos-table td { box-sizing: border-box; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(1) { width: 136px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(2) { width: 140px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(3) { width: 150px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(4) { width: 96px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(5) { width: 104px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(6) { width: 130px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(7) { width: auto; min-width: 280px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(8) { width: 150px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(9) { width: 76px; }
++.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(10) { width: 104px; }
++.informe-tabla td:nth-child(1), .informe-tabla td:nth-child(10) { white-space: nowrap; }
++.informe-tabla td:nth-child(8) { overflow-wrap: break-word; word-break: normal; }
++.informe-tabla td:nth-child(10) .btn { white-space: nowrap; }
++
++/* Filtros de Equipos en pantallas pequeñas: 2 columnas en tablet y 1 en móvil (sin textos cortados) */
++@media (max-width: 1100px) { .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
++@media (max-width: 600px) {
++  .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: 1fr; }
++  .filter-bar.equipos-filtros .filter-bar-search { grid-column: auto; }
++}
++
++/* Informe: las cabeceras largas pueden saltar de línea */
++.informe-tabla th { white-space: normal; line-height: 1.3; }
++
++/* Eventos: la fecha no se pega a la columna siguiente */
++.eventos-table td:nth-child(1) { white-space: nowrap; }
++
++/* Paginador: botones del mismo tamaño y texto centrado */
++.paginacion { justify-content: center; gap: 14px; padding: 16px 0; }
++.paginacion .btn { min-width: 104px; min-height: 36px; justify-content: center; }
++.paginacion .btn:disabled { opacity: .45; background: transparent; }
++.paginacion > span { font-variant-numeric: tabular-nums; }

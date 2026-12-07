@@ -114,11 +114,16 @@ export default function previewDemo() {
               cpus: [{ name: 'Intel Core i5', cores: 6, logicalProcessors: 12 }], ram: [], gpus: [], batteries: [],
               disks: [{ model: 'SSD de demostración', sizeBytes: 512000000000, healthStatus: id === 1 ? 'Unhealthy' : 'Healthy', mediaType: 'SSD' }],
               volumes: [{ drive: 'C:', sizeBytes: 500000000000, freeBytes: 150000000000 }],
-              software: { available: true, installedPrograms: [
-                { name: '7-Zip', version: '24.08', publisher: 'Igor Pavlov' },
-                { name: 'Google Chrome', version: '131.0', publisher: 'Google LLC' },
-                { name: 'Microsoft Office', version: '16.0', publisher: 'Microsoft Corporation' },
-              ] },
+              software: { available: true, antivirusProducts: ['Windows Defender'], backupProducts: ['Veeam Agent'], windowsRelease: '23H2', installedPrograms: [
+                ['7-Zip', '24.08', 'Igor Pavlov'], ['Google Chrome', '131.0.6778.86', 'Google LLC'], ['Microsoft Office Profesional Plus 2021', '16.0.14332', 'Microsoft Corporation'],
+                ['Adobe Acrobat Reader', '24.005.20320', 'Adobe Inc.'], ['Mozilla Firefox', '133.0', 'Mozilla'], ['VLC media player', '3.0.21', 'VideoLAN'],
+                ['Veeam Agent for Microsoft Windows', '6.2.0.1002', 'Veeam Software Group GmbH'], ['TeamViewer', '15.60.5', 'TeamViewer Germany GmbH'], ['AnyDesk', '9.0.1', 'philandro Software GmbH'],
+                ['Notepad++', '8.7.1', 'Notepad++ Team'], ['WinRAR', '7.01', 'win.rar GmbH'], ['Zoom Workplace', '6.2.5', 'Zoom Video Communications, Inc.'],
+                ['Microsoft Teams', '24295.605.3225', 'Microsoft Corporation'], ['Microsoft Edge', '131.0.2903.70', 'Microsoft Corporation'], ['Java 8 Update 431', '8.0.4310.10', 'Oracle Corporation'],
+                ['Microsoft Visual C++ 2015-2022 Redistributable (x64)', '14.40.33810', 'Microsoft Corporation'], ['Microsoft .NET Runtime 8.0.11', '8.0.11.33824', 'Microsoft Corporation'],
+                ['Intel(R) Graphics Driver', '31.0.101.5186', 'Intel Corporation'], ['Realtek High Definition Audio Driver', '6.0.9549.1', 'Realtek Semiconductor Corp.'], ['PDFCreator', '5.2.1', 'pdfforge GmbH'],
+              ].map(([name, version, publisher]) => ({ name, version, publisher })) },
+
             }, alertas: id === 1 ? [{ id: 1, severidad: 'critical', titulo: 'Disco con fallo SMART previsto', detalle: 'Alerta ficticia para revisar el diseño.' }] : [],
           });
         }

@@ -3443,12 +3443,13 @@ header.app-header.dashboard-topbar {
   margin: 0;
 }
 
-.ficha-equipo .monitor-tarjeta.ancha .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ficha-equipo .monitor-tarjeta.ancha .monitor-campos,
+.ficha-equipo .monitor-par > .monitor-tarjeta:last-child:nth-child(odd) .monitor-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ficha-equipo .monitor-tarjeta.una .monitor-campos { grid-template-columns: 1fr; }
 
 .ficha-equipo .monitor-tarjeta .monitor-campo {
   display: grid;
-  grid-template-columns: minmax(110px, 40%) minmax(0, 1fr);
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 14px;
   min-height: 40px;
@@ -3473,7 +3474,10 @@ header.app-header.dashboard-topbar {
 }
 
 .ficha-equipo .monitor-tarjeta.ancha .monitor-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ficha-equipo .monitor-tarjeta.ancha .monitor-lista > .monitor-campos:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 
 .ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos {
   grid-template-columns: 1fr;
@@ -3485,11 +3489,13 @@ header.app-header.dashboard-topbar {
   background: var(--bg);
 }
 
-.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child { border-bottom-color: transparent; }
+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos > .monitor-campo:last-child,
+.ficha-equipo .monitor-tarjeta .monitor-lista > .monitor-campos:last-child:nth-child(odd) > .monitor-campo:nth-last-child(-n+2):nth-child(odd) { border-bottom-color: transparent; }
 
 /* En tarjetas pequeñas (pares) los elementos van apilados y sin caja doble */
 .ficha-equipo .monitor-par .monitor-lista > .monitor-campos { padding: 0; border: 0; background: transparent; }
 .ficha-equipo .monitor-par .monitor-lista { gap: 0; padding: 0; }
+.ficha-equipo .monitor-par .monitor-lista > .monitor-campos + .monitor-campos { margin-top: 6px; padding-top: 6px; border-top: 2px solid var(--bd); }
 
 /* Alertas */
 .ficha-equipo .monitor-alertas.monitor-tarjeta {
@@ -3515,6 +3521,9 @@ header.app-header.dashboard-topbar {
 
 .ficha-equipo .monitor-alertas.monitor-tarjeta > ul > li {
   display: grid;
+  grid-template-columns: minmax(200px, 320px) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 4px 16px;
   gap: 2px;
   padding: 11px 0;
   border-bottom: 1px solid var(--bd);
@@ -3547,3 +3556,192 @@ header.app-header.dashboard-topbar {
   .ficha-equipo .monitor-kpi strong { font-size: 14px; }
   .ficha-equipo .monitor-tarjeta .monitor-campo { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Listado de programas instalados (pestaña Software) */
+.ficha-equipo .monitor-tarjeta-extra { display: inline-flex; align-items: center; gap: 10px; }
+.ficha-equipo .monitor-tarjeta-boton { min-height: 28px; padding: 3px 10px; font-size: 12px; }
+
+.ficha-equipo .monitor-programas-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.ficha-equipo .monitor-programas-barra input {
+  flex: 1 1 auto;
+  max-width: 420px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--heading);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ficha-equipo .monitor-programas-barra input:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.ficha-equipo .monitor-programas-barra > span { color: var(--mut); font-size: 12px; white-space: nowrap; }
+
+.ficha-equipo .monitor-programas-tabla {
+  max-height: 520px;
+  margin-bottom: 4px;
+  overflow: auto;
+  border: 1px solid var(--bd);
+  border-radius: 9px;
+}
+
+.ficha-equipo .monitor-programas-tabla table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.ficha-equipo .monitor-programas-tabla th,
+.ficha-equipo .monitor-programas-tabla td {
+  padding: 8px 14px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+
+.ficha-equipo .monitor-programas-tabla th:nth-child(1),
+.ficha-equipo .monitor-programas-tabla td:nth-child(1) { width: 48%; }
+.ficha-equipo .monitor-programas-tabla th:nth-child(2),
+.ficha-equipo .monitor-programas-tabla td:nth-child(2) { width: 18%; }
+
+.ficha-equipo .monitor-programas-tabla thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0;
+  border-bottom: 1px solid var(--bd);
+  background: var(--bg);
+}
+
+.ficha-equipo .monitor-programas-tabla thead button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--mut);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ficha-equipo .monitor-programas-tabla thead button:hover { color: var(--heading); }
+.ficha-equipo .monitor-programas-tabla th[aria-sort="ascending"] button,
+.ficha-equipo .monitor-programas-tabla th[aria-sort="descending"] button { color: var(--brand-t); }
+.ficha-equipo .monitor-programas-tabla tbody tr + tr td { border-top: 1px solid var(--bd); }
+.ficha-equipo .monitor-programas-tabla tbody tr:hover td { background: var(--brand-s); }
+.ficha-equipo .monitor-programas-tabla td:first-child { color: var(--heading); font-weight: 550; }
+.ficha-equipo .monitor-programas-tabla td:not(:first-child) { color: var(--mut); }
+.ficha-equipo .monitor-programas-vacio { margin: 0; padding: 14px 0; color: var(--mut); font-size: 13px; text-align: center; }
+
+@media (max-width: 700px) {
+  .ficha-equipo .monitor-programas-barra { flex-direction: column; align-items: stretch; }
+  .ficha-equipo .monitor-programas-barra input { max-width: none; }
+  .ficha-equipo .monitor-programas-tabla th:nth-child(3),
+  .ficha-equipo .monitor-programas-tabla td:nth-child(3) { display: none; }
+  .ficha-equipo .monitor-programas-tabla th:nth-child(1),
+  .ficha-equipo .monitor-programas-tabla td:nth-child(1) { width: 56%; }
+  .ficha-equipo .monitor-programas-tabla th:nth-child(2),
+  .ficha-equipo .monitor-programas-tabla td:nth-child(2) { width: 44%; }
+}
+
+/* ============================================================
+   Pulido general de la interfaz
+   Capa final: tablas, filtros, paginador, foco y navegación.
+   ============================================================ */
+
+/* Foco visible y coherente en todo el proyecto */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/* Menú lateral: una línea por opción y el punto de activo siempre a la derecha */
+.sidebar-nav a { gap: 12px; white-space: nowrap; }
+.sidebar-nav a .nav-active-dot { flex: none; margin-left: auto; }
+
+/* Controles de formulario: misma altura y fondo en todos los filtros */
+.filter-bar-controls input,
+.filter-bar-controls select {
+  min-height: 38px;
+  background-color: var(--card);
+}
+
+.filter-bar-controls input::placeholder { color: var(--mut); opacity: .85; }
+
+/* Equipos: rejilla de filtros de 4 columnas iguales (buscador ocupa 2) */
+@media (min-width: 1101px) {
+  .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Tablas: separación interna uniforme y resalte al pasar el ratón */
+.eventos-table th, .eventos-table td,
+.informe-tabla th, .informe-tabla td { padding: 11px 14px; vertical-align: top; }
+
+.equipos-table tbody tr:hover td,
+.eventos-table tbody tr:hover td,
+.informe-tabla tbody tr:hover td,
+.wrap tbody tr:hover td { background: color-mix(in srgb, var(--brand-s) 45%, transparent); }
+
+/* Equipos: la tabla cabe en su tarjeta y el botón de acción no se corta */
+@media (min-width: 761px) {
+  .equipos-table { min-width: 940px; }
+  .equipos-table th:nth-child(1) { width: 17%; }
+  .equipos-table th:nth-child(2) { width: 15%; }
+  .equipos-table th:nth-child(3) { width: 21%; }
+  .equipos-table th:nth-child(4) { width: 16%; }
+  .equipos-table th:nth-child(5) { width: 17%; }
+  .equipos-table th:nth-child(6) { width: 14%; min-width: 128px; }
+  .equipos-table td:last-child { white-space: nowrap; }
+}
+
+/* Informe de copias: el motivo recupera espacio y el resto de columnas son compactas */
+.wrap > table.informe-tabla:not(.sin-copia-table) { min-width: 1400px; table-layout: fixed; }
+.informe-tabla th, .informe-tabla td, .equipos-table th, .equipos-table td, .eventos-table th, .eventos-table td { box-sizing: border-box; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(1) { width: 136px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(2) { width: 140px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(3) { width: 150px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(4) { width: 96px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(5) { width: 104px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(6) { width: 130px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(7) { width: auto; min-width: 280px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(8) { width: 150px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(9) { width: 76px; }
+.wrap > table.informe-tabla:not(.sin-copia-table) th:nth-child(10) { width: 104px; }
+.informe-tabla td:nth-child(1), .informe-tabla td:nth-child(10) { white-space: nowrap; }
+.informe-tabla td:nth-child(8) { overflow-wrap: break-word; word-break: normal; }
+.informe-tabla td:nth-child(10) .btn { white-space: nowrap; }
+
+/* Filtros de Equipos en pantallas pequeñas: 2 columnas en tablet y 1 en móvil (sin textos cortados) */
+@media (max-width: 1100px) { .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) {
+  .filter-bar.equipos-filtros .filter-bar-controls { grid-template-columns: 1fr; }
+  .filter-bar.equipos-filtros .filter-bar-search { grid-column: auto; }
+}
+
+/* Informe: las cabeceras largas pueden saltar de línea */
+.informe-tabla th { white-space: normal; line-height: 1.3; }
+
+/* Eventos: la fecha no se pega a la columna siguiente */
+.eventos-table td:nth-child(1) { white-space: nowrap; }
+
+/* Paginador: botones del mismo tamaño y texto centrado */
+.paginacion { justify-content: center; gap: 14px; padding: 16px 0; }
+.paginacion .btn { min-width: 104px; min-height: 36px; justify-content: center; }
+.paginacion .btn:disabled { opacity: .45; background: transparent; }
+.paginacion > span { font-variant-numeric: tabular-nums; }

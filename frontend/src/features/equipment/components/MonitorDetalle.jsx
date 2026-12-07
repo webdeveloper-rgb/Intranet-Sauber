@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../../shared/api/client';
 import { bytes, tiempoEncendido, espacioVolumen, graficasFisicas, fecha, productosSoftware, licenciaWindows } from '../lib/monitorFormatters';
 import { generarPdfEquipo, generarPdfProgramasEquipo } from '../lib/monitorPdf';
@@ -14,10 +14,10 @@ function Campo({ label, value, ayuda }) {
 
 const SUBTABS = [['salud', 'Salud'], ['hardware', 'Hardware'], ['software', 'Software'], ['eventos', 'Eventos de Windows']];
 
-function Tarjeta({ titulo, cuenta, children, ancha = false, una = false, mostrar = true }) {
+function Tarjeta({ titulo, cuenta, acciones, children, ancha = false, una = false, mostrar = true }) {
   if (!mostrar || !children) return null;
   return <article className={`monitor-tarjeta${ancha ? ' ancha' : ''}${una ? ' una' : ''}`}>
-    <header><h4>{titulo}</h4>{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</header>
+    <header><h4>{titulo}</h4><span className="monitor-tarjeta-extra">{acciones}{cuenta != null && <span className="monitor-tarjeta-cuenta">{cuenta}</span>}</span></header>
     <div className="monitor-tarjeta-cuerpo">{children}</div>
   </article>;
 }
@@ -40,6 +40,60 @@ function Lista({ items, render }) {
   ))}</div>;
 }
 
+
+const comparar = (a, b) => String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
+const COLUMNAS_PROGRAMAS = [['name', 'Programa'], ['version', 'Versión'], ['publisher', 'Fabricante']];
+
+function ListadoProgramas({ programas, equipo, clienteNombre, monitor }) {
+  const [filtro, setFiltro] = useState('');
+  const [orden, setOrden] = useState({ campo: 'name', dir: 1 });
+  const [generando, setGenerando] = useState(false);
+  const [error, setError] = useState('');
+  const lista = Array.isArray(programas) ? programas : null;
+  const visibles = useMemo(() => {
+    if (!lista) return [];
+    const q = filtro.trim().toLowerCase();
+    const filtrados = q ? lista.filter((p) => [p.name, p.version, p.publisher].some((v) => String(v ?? '').toLowerCase().includes(q))) : lista;
+    return [...filtrados].sort((a, b) => comparar(a[orden.campo], b[orden.campo]) * orden.dir || comparar(a.name, b.name));
+  }, [lista, filtro, orden]);
+  const ordenarPor = (campo) => setOrden((prev) => ({ campo, dir: prev.campo === campo ? -prev.dir : 1 }));
+  const descargar = async () => {
+    setError('');
+    setGenerando(true);
+    try { await generarPdfProgramasEquipo({ equipo, clienteNombre, monitor }); }
+    catch (e) { setError(e.message || 'No se pudo generar el PDF.'); }
+    finally { setGenerando(false); }
+  };
+  const boton = lista?.length > 0 && <button type="button" className="btn sec monitor-tarjeta-boton" onClick={descargar} disabled={generando}>
+    {generando ? 'Generando…' : 'Descargar PDF'}</button>;
+  return <Tarjeta ancha titulo="Programas instalados" cuenta={lista ? lista.length.toLocaleString('es-ES') : null} acciones={boton}>
+    {lista === null
+      ? <p className="monitor-programas-vacio">El agente todavía no ha enviado la lista de programas.</p>
+      : lista.length === 0
+        ? <p className="monitor-programas-vacio">No se detectaron programas instalados.</p>
+        : <>
+          <div className="monitor-programas-barra">
+            <input type="search" value={filtro} onChange={(event) => setFiltro(event.target.value)}
+              placeholder="Buscar por nombre, versión o fabricante…" aria-label="Buscar programas instalados" />
+            <span role="status" aria-live="polite">{filtro ? `${visibles.length.toLocaleString('es-ES')} de ${lista.length.toLocaleString('es-ES')}` : `${lista.length.toLocaleString('es-ES')} programas`}</span>
+          </div>
+          {error && <div className="errbox" role="alert">{error}</div>}
+          <div className="monitor-programas-tabla" tabIndex={0} role="region" aria-label="Listado de programas instalados">
+            <table>
+              <thead><tr>{COLUMNAS_PROGRAMAS.map(([campo, etiqueta]) => <th key={campo} scope="col"
+                aria-sort={orden.campo === campo ? (orden.dir === 1 ? 'ascending' : 'descending') : 'none'}>
+                <button type="button" onClick={() => ordenarPor(campo)}>{etiqueta}
+                  <span aria-hidden="true">{orden.campo === campo ? (orden.dir === 1 ? '▲' : '▼') : ''}</span></button>
+              </th>)}</tr></thead>
+              <tbody>{visibles.length
+                ? visibles.map((p, i) => <tr key={`${p.name}-${p.version}-${i}`}>
+                  <td>{p.name || '—'}</td><td>{p.version || '—'}</td><td>{p.publisher || '—'}</td></tr>)
+                : <tr><td colSpan={3} className="monitor-programas-vacio">Ningún programa coincide con «{filtro}».</td></tr>}</tbody>
+            </table>
+          </div>
+        </>}
+  </Tarjeta>;
+}
 
 function tiempoDesde(value, ahora) {
   const timestamp = Date.parse(value || '');
@@ -291,6 +345,12 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
               <Campo label="BIOS" value={[monitor.board?.biosVendor, monitor.board?.biosVersion, monitor.board?.biosDate].filter(Boolean).join(' · ')} />
             </dl>
           </Tarjeta>
+          <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
+            <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
+              <Campo label="Modelo" value={gpu.name} />
+              <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+            </>} />
+          </Tarjeta>
           <Tarjeta titulo="Procesadores" cuenta={monitor.cpus?.length || 0} mostrar={monitor.cpus?.length >= 1}>
             <Lista items={monitor.cpus} render={(cpu) => <>
               <Campo label="Modelo" value={cpu.name} />
@@ -299,10 +359,12 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
               <Campo label="Uso" value={cpu.loadPercent != null ? `${cpu.loadPercent}%` : null} />
             </>} />
           </Tarjeta>
-          <Tarjeta titulo="Gráficas" cuenta={graficasFisicas(monitor.gpus)?.length || 0} mostrar={graficasFisicas(monitor.gpus)?.length >= 1}>
-            <Lista items={graficasFisicas(monitor.gpus)} render={(gpu) => <>
-              <Campo label="Modelo" value={gpu.name} />
-              <Campo label="Memoria" value={bytes(gpu.adapterRamBytes)} />
+          <Tarjeta titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
+            <Lista items={monitor.ram} render={(module) => <>
+              <Campo label="Ranura" value={module.slot} />
+              <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
+              <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
+              <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
             </>} />
           </Tarjeta>
           <Tarjeta titulo="Baterías" cuenta={monitor.batteries?.length || 0} mostrar={monitor.batteries?.length > 0}>
@@ -314,14 +376,6 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
             </>} />
           </Tarjeta>
         </div>
-        <Tarjeta ancha titulo="Módulos de memoria" cuenta={monitor.ram?.length || 0} mostrar={monitor.ram?.length >= 1}>
-          <Lista items={monitor.ram} render={(module) => <>
-            <Campo label="Ranura" value={module.slot} />
-            <Campo label="Capacidad" value={bytes(module.capacityBytes)} />
-            <Campo label="Tipo / velocidad" value={[module.type, module.speedMHz != null ? `${module.speedMHz} MHz` : null].filter(Boolean).join(' · ')} />
-            <Campo label="Fabricante / referencia" value={[module.manufacturer, module.partNumber].filter(Boolean).join(' · ')} />
-          </>} />
-        </Tarjeta>
         <Tarjeta ancha titulo="Discos" cuenta={monitor.disks?.length || 0} mostrar={monitor.disks?.length >= 1}>
           <Lista items={monitor.disks} render={(disk) => <>
             <Campo label="Modelo" value={disk.model} />
@@ -353,6 +407,7 @@ export default function MonitorDetalle({ equipo, datos, cargando, error, esAdmin
         <Campo label="Licencia de Windows" value={licenciaWindows(monitor.software)} />
       </dl>
         </Tarjeta>
+        <ListadoProgramas programas={monitor.software?.installedPrograms} equipo={equipo} clienteNombre={clienteNombre} monitor={monitor} />
       </div>
     </div>
 
