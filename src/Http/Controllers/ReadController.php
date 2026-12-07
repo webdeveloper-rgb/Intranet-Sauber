@@ -449,13 +449,20 @@ final class ReadController
             $pdo = db();
             asegurar_tablas_equipos($pdo);
             asegurar_tablas_sync($pdo);
-            $parque = $pdo->query("SELECT e.id,e.nombre,e.monitor_alias,e.tipo,e.cliente_id,c.nombre AS cliente,
+            $consultaParque = static fn(string $columnaVersion): string => "SELECT e.id,e.nombre,e.monitor_alias,e.tipo,e.cliente_id,c.nombre AS cliente,
                 (e.monitor_report IS NOT NULL) AS tiene_monitor,
                 (e.monitor_report IS NOT NULL AND (e.monitor_last_seen IS NULL
-                    OR e.monitor_last_seen < UTC_TIMESTAMP() - INTERVAL 24 HOUR)) AS sin_informe,
+                    OR e.monitor_last_seen < UTC_TIMESTAMP() - INTERVAL 24 HOUR)) AS sin_informe" . $columnaVersion . "
+                FROM equipos e LEFT JOIN clientes c ON c.id=e.cliente_id";
+            try {
+                $parque = $pdo->query($consultaParque(",
                 CASE WHEN e.monitor_report IS NOT NULL AND JSON_VALID(e.monitor_report)
-                    THEN JSON_UNQUOTE(JSON_EXTRACT(e.monitor_report,'$.agentVersion')) END AS agent_version
-                FROM equipos e LEFT JOIN clientes c ON c.id=e.cliente_id")->fetchAll();
+                    THEN JSON_UNQUOTE(JSON_EXTRACT(e.monitor_report,'\$.agentVersion')) END AS agent_version"))->fetchAll();
+            } catch (Throwable $ex) {
+                // La versión del agente es informativa: si falla, el resumen se sirve sin ella.
+                error_log('[copias] versión del agente no disponible: ' . $ex->getMessage());
+                $parque = $pdo->query($consultaParque(', NULL AS agent_version'))->fetchAll();
+            }
             $cola = [];
             foreach (dashboard_inicio_listar($pdo) as $equipo) $cola[(int) $equipo['id']] = $equipo;
             $sinCopia = [];

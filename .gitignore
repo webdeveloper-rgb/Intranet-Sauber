@@ -14,3 +14,4 @@ n8n-flujo-copias.json
 patch.patch
 .gitignore
 estado-version-agente.patch
+estado-version-agente-fix.patch
