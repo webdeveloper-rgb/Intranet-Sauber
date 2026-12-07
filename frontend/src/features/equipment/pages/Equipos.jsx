@@ -169,7 +169,8 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
           }}><td data-label={esServidores ? 'Servidor' : 'Equipo'}><a href={rutaHref(path)} onClick={(event) => abrir(event, path)}>{e.nombre}</a>
           <small>{e.tipo === 'servidor' ? 'Servidor' : e.tipo === 'usuario' ? 'Equipo de usuario' : e.tipo === 'programa' ? 'Programa' : 'Sin tipo'}</small></td>
           <td data-label="Cliente">{e.cliente_id ? <a href={rutaHref(`/clientes/${e.cliente_id}`)} onClick={(event) => abrir(event, `/clientes/${e.cliente_id}`)}>{e.cliente || 'Ver cliente'}</a> : <span className="equipos-muted">Sin asignar</span>}</td>
-          <td data-label="Copias"><span className={Number(e.errores_pendientes) || e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : Number(e.errores_pendientes) ? `Copias recibidas correctamente · ${e.errores_pendientes} ${Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia` : !e.tiene_copias ? 'Sin historial de copias' : 'Copias recibidas correctamente'}</span>
+          <td data-label="Copias"><span className={e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : e.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias'}</span>
+            {!e.sin_copia && Number(e.errores_pendientes) > 0 && <div className="equipos-warning">{e.errores_pendientes} {Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia</div>}
             <small>{e.ultima_copia ? `Última: ${e.ultima_copia}` : e.tiene_copias ? 'Fecha no disponible' : '—'}{e.software ? ` · ${e.software}` : ''}</small></td>
           <td data-label="Agente"><span className={e.sin_informe ? 'equipos-warning' : ''}>{!e.tiene_monitor ? 'Sin agente' : e.sin_informe ? 'Sin informar >24 h' : e.monitor_last_seen || 'Sin fecha de informe'}</span>
             {e.sin_informe && <small>{e.monitor_last_seen}</small>}</td>

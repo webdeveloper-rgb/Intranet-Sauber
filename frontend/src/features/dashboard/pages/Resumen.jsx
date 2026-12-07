@@ -154,11 +154,11 @@ export default function Resumen({ refreshSignal, onNavigate }) {
           const erroresCopia = Number(e.errores_pendientes || 0);
           const ultimoEvento = e.errores_evento?.[0]?.titulo;
           const estadoCopia = erroresCopia
-            ? `Copias recibidas correctamente · ${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
+            ? 'Copias recibidas correctamente'
             : e.sin_copia ? 'Sin copia >24 h'
               : e.copias_en_curso ? 'Copia en curso'
                 : e.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias';
-          const claseCopia = erroresCopia ? 'error' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
+          const claseCopia = erroresCopia ? 'ok' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
           const ultimaCopia = e.ultima_copia || (e.tiene_copias ? 'Fecha no disponible' : 'Sin recepción registrada');
           const estadoAgente = !e.tiene_monitor ? 'Sin agente'
             : e.sin_informe ? 'Sin informe >24 h'
@@ -184,6 +184,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
             </td>
             <td data-label="Copias">
               <span className={`operations-state ${claseCopia}`}>{estadoCopia}</span>
+              {erroresCopia > 0 && <span className="operations-state error">{erroresCopia} {erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}</span>}
               {e.sin_copia && erroresCopia > 0 && <span className="operations-state warning">Sin copia &gt;24 h</span>}
               <small>Última recepción: {ultimaCopia}</small>
             </td>
