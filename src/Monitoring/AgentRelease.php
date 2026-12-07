@@ -55,17 +55,11 @@ function agente_version_publicada_descargar(): ?string
  */
 function agente_version_publicada(): ?string
 {
-    try {
-        $cacheado = panel_cache_lectura('agente_version_publicada', 3600);
-        if ($cacheado !== null) {
-            return agente_version_valida($cacheado['version'] ?? null);
-        }
-        $version = agente_version_publicada_descargar();
-        panel_cache_guardar('agente_version_publicada', ['version' => $version], $version !== null ? 3600 : 300);
-        return $version;
-    } catch (Throwable $e) {
-        // Dato informativo: nunca debe impedir que el panel cargue.
-        error_log('[copias] última versión del agente no disponible: ' . $e->getMessage());
-        return null;
+    $cacheado = panel_cache_lectura('agente_version_publicada', 3600);
+    if ($cacheado !== null) {
+        return agente_version_valida($cacheado['version'] ?? null);
     }
+    $version = agente_version_publicada_descargar();
+    panel_cache_guardar('agente_version_publicada', ['version' => $version], $version !== null ? 3600 : 300);
+    return $version;
 }
