@@ -89,3 +89,41 @@ export function licenciaWindows(software) {
   if (software.windowsLicenseStatus === "not_licensed") return "No activa";
   return "No disponible";
 }
+
+const partesVersion = (value) => {
+  const texto = String(value ?? "").trim();
+  if (!/^\d+(\.\d+){1,3}$/.test(texto)) return null;
+  const partes = texto.split(".").map(Number);
+  while (partes.length < 4) partes.push(0);
+  return partes;
+};
+
+/** Muestra 1.4.10.0 como 1.4.10, igual que la etiqueta de la release del agente. */
+export function versionAgenteCorta(value) {
+  const partes = partesVersion(value);
+  if (!partes) return "";
+  if (partes[3] === 0) partes.pop();
+  return partes.join(".");
+}
+
+/** Estado del agente según su versión frente a la última publicada. */
+export function estadoVersionAgente(version, ultima) {
+  const actual = partesVersion(version);
+  if (!actual) return { texto: "Versión no informada", clase: "muted" };
+  const mostrada = versionAgenteCorta(version);
+  const publicada = partesVersion(ultima);
+  if (!publicada) {
+    return { texto: "Última versión no disponible", clase: "muted", detalle: `Versión ${mostrada}` };
+  }
+  for (let i = 0; i < 4; i += 1) {
+    if (actual[i] < publicada[i]) {
+      return {
+        texto: "Agente desactualizado",
+        clase: "warning",
+        detalle: `Versión ${mostrada} · última ${versionAgenteCorta(ultima)}`,
+      };
+    }
+    if (actual[i] > publicada[i]) break;
+  }
+  return { texto: "Agente actualizado", clase: "ok", detalle: `Versión ${mostrada}` };
+}

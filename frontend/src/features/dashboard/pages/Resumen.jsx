@@ -6,6 +6,7 @@ import PageHeading from "../../../shared/ui/PageHeading";
 import Paginacion from "../../../shared/ui/Paginacion";
 import { usePagination } from "../../../shared/hooks/usePagination";
 import Icon from "../../../shared/ui/Icon";
+import { estadoVersionAgente } from "../../equipment/lib/monitorFormatters";
 
 const ESTADOS = [
   ["OK", "Correctas", "ok"],
@@ -460,6 +461,12 @@ export default function Resumen({ refreshSignal, onNavigate }) {
                     : e.monitor_last_seen
                       ? "Agente informando"
                       : "Informe no disponible";
+                const estadoVersion = e.tiene_monitor
+                  ? estadoVersionAgente(
+                      e.agent_version,
+                      datos?.resumen?.agente_ultima_version,
+                    )
+                  : null;
                 const ultimoInforme =
                   e.monitor_last_seen ||
                   (e.tiene_monitor ? "Fecha no disponible" : "—");
@@ -529,7 +536,17 @@ export default function Resumen({ refreshSignal, onNavigate }) {
                       >
                         {estadoAgente}
                       </span>
+                      {estadoVersion && (
+                        <span
+                          className={`operations-state ${estadoVersion.clase}`}
+                        >
+                          {estadoVersion.texto}
+                        </span>
+                      )}
                       <small>Último informe: {ultimoInforme}</small>
+                      {estadoVersion?.detalle && (
+                        <small> · {estadoVersion.detalle}</small>
+                      )}
                     </td>
                     <td data-label="Hardware y eventos" className="queue-event">
                       {incidenciaActual}

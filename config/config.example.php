@@ -54,6 +54,9 @@ return [
     'monitor_alert_recipients' => [],
     'monitor_alert_sender' => '',
 
+    // Opcional: manifiesto con la última versión del agente (por defecto, el update.json de agent-updates).
+    // 'agent_manifest_url' => 'https://github.com/webdeveloper-rgb/agent-updates/releases/latest/download/update.json',
+
     // Retención de logs y staging ya importado; nunca elimina copias finales ni staging pendiente.
     'maintenance_retention_days' => 365,
 

@@ -452,7 +452,9 @@ final class ReadController
             $parque = $pdo->query("SELECT e.id,e.nombre,e.monitor_alias,e.tipo,e.cliente_id,c.nombre AS cliente,
                 (e.monitor_report IS NOT NULL) AS tiene_monitor,
                 (e.monitor_report IS NOT NULL AND (e.monitor_last_seen IS NULL
-                    OR e.monitor_last_seen < UTC_TIMESTAMP() - INTERVAL 24 HOUR)) AS sin_informe
+                    OR e.monitor_last_seen < UTC_TIMESTAMP() - INTERVAL 24 HOUR)) AS sin_informe,
+                CASE WHEN e.monitor_report IS NOT NULL AND JSON_VALID(e.monitor_report)
+                    THEN JSON_UNQUOTE(JSON_EXTRACT(e.monitor_report,'$.agentVersion')) END AS agent_version
                 FROM equipos e LEFT JOIN clientes c ON c.id=e.cliente_id")->fetchAll();
             $cola = [];
             foreach (dashboard_inicio_listar($pdo) as $equipo) $cola[(int) $equipo['id']] = $equipo;
@@ -470,6 +472,7 @@ final class ReadController
             $agentes = 0;
             foreach ($parque as $equipo) {
                 $id = (int) $equipo['id'];
+                $equipo['agent_version'] = agente_version_valida($equipo['agent_version'] ?? null);
                 $sinAsignar += $equipo['cliente_id'] === null ? 1 : 0;
                 $sinInforme += (int) $equipo['sin_informe'];
                 $agentes += (int) $equipo['tiene_monitor'];
@@ -479,6 +482,7 @@ final class ReadController
                 if (isset($cola[$id])) {
                     $cola[$id]['sin_copia'] = isset($sinCopia[$id]);
                     $cola[$id]['sin_informe'] = (bool) $equipo['sin_informe'];
+                    $cola[$id]['agent_version'] = $equipo['agent_version'];
                     $cola[$id]['critico'] = isset($criticos[$id]);
                     $cola[$id]['alertas_hardware'] = $criticos[$id] ?? 0;
                     $cola[$id]['eventos_windows'] = max(0, (int) $cola[$id]['total_errores_evento'] - ($criticos[$id] ?? 0));
@@ -501,6 +505,7 @@ final class ReadController
             $respuesta = ['equipos' => array_values($cola), 'resumen' => [
                 'total_equipos' => count($parque), 'sin_asignar' => $sinAsignar,
                 'sin_informe' => $sinInforme, 'agentes' => $agentes, 'sin_copia' => count($sinCopia),
+                'agente_ultima_version' => agente_version_publicada(),
             ], 'copias' => $copias, 'integraciones' => ['ingesta' => $ingesta, 'clientes' => $sync],
                 'actualizado' => gmdate('c')];
             panel_cache_guardar('dashboard_resumen', $respuesta, 60);
