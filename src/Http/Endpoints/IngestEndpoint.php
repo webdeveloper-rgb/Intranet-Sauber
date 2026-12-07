@@ -11,6 +11,7 @@ require __DIR__ . '/../../Equipment/EquipmentService.php';
 require __DIR__ . '/../../Security/ApiTokens.php';
 require_once __DIR__ . '/../../Backup/CopyRepository.php';
 require_once __DIR__ . '/../../Backup/IngestionService.php';
+require_once __DIR__ . '/../../Cache.php';
 require __DIR__ . '/../JsonResponse.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -109,6 +110,7 @@ try {
 
     if ($nuevos > 0) {
         copias_sin_recibir_cache_invalidar($pdo);
+        panel_cache_invalidar_lecturas();
     }
 
     // Registro de la última recepción (lo muestra la pantalla de equipos)

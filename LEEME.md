@@ -123,7 +123,7 @@ El acceso se valida con las credenciales personales en la API y los usuarios con
 
 Las peticiones web no alteran el esquema. Cada cambio de base de datos debe añadirse como una migración versionada en `migrate.php` y ejecutarse después del despliegue con `php migrate.php`. El comando es seguro al repetirse; la web muestra un error explícito si falta aplicarlo.
 
-Las lecturas pesadas del panel (`equipos`, `panel_inicio` y `dashboard_resumen`) se guardan 20 segundos en `panel_cache` y se invalidan al ejecutar cualquier acción de escritura. La migración 27 añade índices para el historial por fecha, los errores por equipo/estado y los avisos pendientes; hay que ejecutarla para notar la mejora.
+Las lecturas pesadas del panel (`equipos`, `panel_inicio` y `dashboard_resumen`) se guardan 60 segundos en `panel_cache` y se invalidan al ejecutar cualquier acción de escritura o al recibir copias nuevas de n8n. Las migraciones 27 y 28 añaden índices para el historial por fecha, los errores por equipo/estado, los avisos pendientes y el sondeo de novedades; hay que ejecutarlas para notar la mejora.
 Las pruebas puras se ejecutan con `php tests/ingesta_test.php` y `php tests/monitor_ingesta_test.php`.
 
 ## Clientes desde la API
@@ -188,7 +188,7 @@ Si ya había copias adscritas al equipo equivocado por este motivo, ejecuta en e
 
 ## Conectar Monitor-Equipos
 
-1. Despliega Intranet-Sauber y ejecuta `php migrate.php` para aplicar las migraciones pendientes (actualmente, hasta la 27).
+1. Despliega Intranet-Sauber y ejecuta `php migrate.php` para aplicar las migraciones pendientes (actualmente, hasta la 28).
 2. En **Tokens de integraciones**, crea una sola clave API compartida sin caducidad para Monitor-Equipos. Reutiliza la misma clave en todas las instalaciones; no generes una clave por equipo. Guárdala de forma segura: quien la obtenga podrá dar de alta agentes.
 3. El instalador solicita la nota o referencia del cliente y la contraseña permanente que quieras asignar a RustDesk (6-64 caracteres, sin espacios). Configura la contraseña en RustDesk, la guarda en MonitorAgent y obtiene el ID de RustDesk. Además, el propio agente comprueba en cada informe si RustDesk está instalado; si encuentra `rustdesk.exe`, ejecuta `--get-id` mediante PowerShell oculto y actualiza el ID enviado al panel. El servicio corre como SYSTEM, por lo que la consulta no muestra ventanas ni solicita interacción.
 4. Compila `Instalador SauberHelp\instalador.iss` con Inno Setup y ejecútalo como administrador. Instala Sauber Desk/RustDesk y MonitorAgent, y solicita la clave compartida `sbr_…`. `monitor.iss` queda como entrada compatible y compila el mismo instalador combinado.

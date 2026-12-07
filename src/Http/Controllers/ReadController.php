@@ -170,9 +170,6 @@ final class ReadController
 
         if ($action === 'novedades') {
             $pdo = db();
-            // Materializa primero los avisos "sin copia": si se crean después de leer
-            // MAX(id), el siguiente sondeo detecta un cambio falso y recarga el panel.
-            copias_sin_recibir_cache($pdo);
             // Las filas SIN_COPIA son generadas por el propio panel, no por n8n:
             // no deben contar como novedad.
             $r = $pdo->query("SELECT COALESCE(MAX(id), 0) AS m FROM copias WHERE codigo IS NULL OR codigo<>'SIN_COPIA'")->fetch();
@@ -185,16 +182,17 @@ final class ReadController
                 $_SESSION['mig_tipos'] = 1;
                 $_SESSION['mig_dias_copia'] = 1;
             }
-            $sinCopia = copias_sin_recibir_cache($pdo);
-            $ausentes = array_map(
-                static fn($c) => [$c['id'], $c['cliente'], $c['equipo'], $c['fecha_esperada'], $c['fecha'], $c['ultima_copia']],
-                $sinCopia
-            );
+            // Sondeo barato de los avisos "sin copia": basta con detectar cambios,
+            // no hace falta calcular aqui la lista completa (lo hace dashboard_resumen).
+            $ausentes = $pdo->query("SELECT COUNT(*) AS total, COALESCE(MAX(id),0) AS max_id,
+                COALESCE(MAX(fecha),'') AS max_fecha FROM copias WHERE codigo='SIN_COPIA'")->fetch();
             out([
                 'm' => (int) $r['m'],
                 'staging' => $staging,
                 'ingesta' => $ingesta,
-                'ausentes' => hash('sha256', json_encode($ausentes, JSON_UNESCAPED_UNICODE)),
+                'ausentes' => hash('sha256', json_encode([
+                    (int) $ausentes['total'], (int) $ausentes['max_id'], $ausentes['max_fecha'],
+                ], JSON_UNESCAPED_UNICODE)),
                 'eventos' => $eventos,
                 'alertas' => hash('sha256', json_encode($alertasActivas, JSON_UNESCAPED_UNICODE)),
             ]);
@@ -397,7 +395,7 @@ final class ReadController
         }
 
         if ($action === 'equipos') {
-            $listado = panel_cache_lectura('equipos', 20, static fn(): array => equipos_listado());
+            $listado = panel_cache_lectura('equipos', 60, static fn(): array => equipos_listado());
             $_SESSION['mig_tipos'] = 1;
             $_SESSION['mig_dias_copia'] = 1;
             out($listado);
@@ -444,7 +442,7 @@ final class ReadController
         }
 
         if ($action === 'dashboard_resumen') {
-            $cacheado = panel_cache_lectura('dashboard_resumen', 20);
+            $cacheado = panel_cache_lectura('dashboard_resumen', 60);
             if ($cacheado !== null) {
                 out($cacheado);
             }
@@ -505,12 +503,12 @@ final class ReadController
                 'sin_informe' => $sinInforme, 'agentes' => $agentes, 'sin_copia' => count($sinCopia),
             ], 'copias' => $copias, 'integraciones' => ['ingesta' => $ingesta, 'clientes' => $sync],
                 'actualizado' => gmdate('c')];
-            panel_cache_guardar('dashboard_resumen', $respuesta, 20);
+            panel_cache_guardar('dashboard_resumen', $respuesta, 60);
             out($respuesta);
         }
 
         if ($action === 'panel_inicio') {
-            out(panel_cache_lectura('panel_inicio', 20, static fn(): array => ['equipos' => dashboard_inicio_listar(db())]));
+            out(panel_cache_lectura('panel_inicio', 60, static fn(): array => ['equipos' => dashboard_inicio_listar(db())]));
         }
 
         if ($action === 'notificaciones') {

@@ -329,6 +329,8 @@ try {
             ['correo_copias', 'idx_correo_copias_importada_fecha', '(importada,fecha,id)'],
             ['correo_copias', 'idx_correo_copias_equipo_estado', '(equipo_id,importada,estado,fecha)'],
             ['monitor_eventos', 'idx_monitor_eventos_equipo_tiempo', '(equipo_id,event_time,id)'],
+            ['copias', 'idx_copias_codigo_id', '(codigo,id)'],
+            ['copias', 'idx_copias_equipo_fecha', '(equipo_id,fecha)'],
         ];
         foreach ($indices as [$tabla, $nombre, $columnas]) {
             $existe = $pdo->prepare('SELECT COUNT(*) FROM information_schema.statistics
