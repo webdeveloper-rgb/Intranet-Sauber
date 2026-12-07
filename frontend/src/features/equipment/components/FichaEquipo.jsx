@@ -20,7 +20,7 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ul
   const diagnosticoIncompleto = alertas === null || !eventosWindowsDisponibles;
   const alertaCritica = alertas?.some((alerta) => alerta.severidad === 'critical');
   const estadoCopias = errores ? `${errores} ${errores === 1 ? 'fallo registrado' : 'fallos registrados'}`
-    : equipo.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin copias recibidas';
+    : equipo.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin historial de copias';
   const estadoMonitor = !equipo.tiene_monitor ? 'Sin agente de monitorización'
     : cargandoMonitor ? 'Consultando el último informe…' : errorMonitor ? 'Estado no disponible'
       : !datosMonitor?.monitor ? 'Informe no disponible'
@@ -65,7 +65,7 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ul
             <h3>Copias</h3>
             <span className={`ficha-estado-operativo-status${errores ? ' error' : equipo.tiene_copias ? ' correcto' : ' desconocido'}`}>{estadoCopias}</span>
           </div>
-          <p>Última recepción: <strong>{ultimaCopia || (equipo.tiene_copias ? 'No disponible' : 'Sin copias recibidas')}</strong></p>
+          <p>Última recepción: <strong>{ultimaCopia || (equipo.tiene_copias ? 'No disponible' : 'Sin historial de copias')}</strong></p>
         </div>
         <button className="btn sec" type="button" onClick={() => onCambiar('copias')}>Abrir Copias <Icon name="arrow" size={14} /></button>
       </div>

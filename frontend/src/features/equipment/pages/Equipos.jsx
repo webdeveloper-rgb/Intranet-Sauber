@@ -14,7 +14,7 @@ const ESTADOS = [['', 'Todos los estados'], ['incidencias', 'Con incidencias'], 
   ['sin-copia', 'Error crítico sin copia'], ['sin-informe', 'Sin informe >24 h'], ['sin-asignar', 'Sin asignar']];
 const TIPOS = [['', 'Todos los tipos'], ['usuario', 'Equipos de usuario'], ['programa', 'Programas']];
 const AGENTES = [['', 'Cualquier cobertura'], ['con', 'Con agente'], ['sin', 'Sin agente']];
-const COPIAS = [['', 'Cualquier cobertura'], ['con', 'Con copias recibidas'], ['sin', 'Sin copias recibidas']];
+const COPIAS = [['', 'Cualquier cobertura'], ['con', 'Con historial de copias'], ['sin', 'Sin historial de copias']];
 const ORDENES = [['', 'Prioridad de atención'], ['nombre', 'Nombre de equipo'], ['cliente', 'Cliente'], ['informe', 'Último informe del agente']];
 const requiereResumen = (estado) => ['incidencias', 'sin-copia', 'sin-informe'].includes(estado);
 const incidencia = (e) => Number(e.errores_pendientes) > 0 || Number(e.total_errores_evento) > 0 || e.sin_copia || e.sin_informe;
@@ -169,7 +169,7 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
           }}><td data-label={esServidores ? 'Servidor' : 'Equipo'}><a href={rutaHref(path)} onClick={(event) => abrir(event, path)}>{e.nombre}</a>
           <small>{e.tipo === 'servidor' ? 'Servidor' : e.tipo === 'usuario' ? 'Equipo de usuario' : e.tipo === 'programa' ? 'Programa' : 'Sin tipo'}</small></td>
           <td data-label="Cliente">{e.cliente_id ? <a href={rutaHref(`/clientes/${e.cliente_id}`)} onClick={(event) => abrir(event, `/clientes/${e.cliente_id}`)}>{e.cliente || 'Ver cliente'}</a> : <span className="equipos-muted">Sin asignar</span>}</td>
-          <td data-label="Copias"><span className={Number(e.errores_pendientes) || e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : Number(e.errores_pendientes) ? `${e.errores_pendientes} ${Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia` : !e.tiene_copias ? 'Sin copias recibidas' : 'Sin fallos de copia registrados'}</span>
+          <td data-label="Copias"><span className={Number(e.errores_pendientes) || e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : Number(e.errores_pendientes) ? `${e.errores_pendientes} ${Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia` : !e.tiene_copias ? 'Sin historial de copias' : 'Sin fallos de copia registrados'}</span>
             <small>{e.ultima_copia ? `Última: ${e.ultima_copia}` : e.tiene_copias ? 'Fecha no disponible' : '—'}{e.software ? ` · ${e.software}` : ''}</small></td>
           <td data-label="Agente"><span className={e.sin_informe ? 'equipos-warning' : ''}>{!e.tiene_monitor ? 'Sin agente' : e.sin_informe ? 'Sin informar >24 h' : e.monitor_last_seen || 'Sin fecha de informe'}</span>
             {e.sin_informe && <small>{e.monitor_last_seen}</small>}</td>
@@ -181,7 +181,7 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
           </div></td><td data-label="Acciones"><a className="equipos-open" href={rutaHref(path)} onClick={(event) => abrir(event, path)} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a>{!e.cliente_id && <a className="equipos-open equipos-assign" href={rutaHref(`/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} onClick={(event) => abrir(event, `/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} aria-label={`Asignar cliente a ${e.nombre}`}>Asignar cliente</a>}</td></tr>;
       })}</tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta={esServidores ? 'servidores' : 'equipos'} />
-      <p className="dashboard-queue-note">Las fechas corresponden a los últimos datos recibidos. La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no hay historial, no un fallo confirmado.</p>
+      <p className="dashboard-queue-note">Las fechas corresponden a los últimos datos recibidos. La falta de informes no confirma una desconexión. «Sin historial de copias» indica que no hay copias asociadas a este equipo en el panel; no significa que no lleguen avisos ni es un fallo confirmado.</p>
       </> : filtroNoDisponible ? <EmptyState className="equipos-listado-empty"
         title="Estado de monitorización no disponible"
         description="No se pueden aplicar estos filtros hasta recuperar los datos de monitorización."

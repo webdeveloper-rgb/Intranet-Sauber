@@ -157,7 +157,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
             ? `${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
             : e.sin_copia ? 'Sin copia >24 h'
               : e.copias_en_curso ? 'Copia en curso'
-                : e.tiene_copias ? 'Sin fallos registrados' : 'Sin copias recibidas';
+                : e.tiene_copias ? 'Sin fallos registrados' : 'Sin historial de copias';
           const claseCopia = erroresCopia ? 'error' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
           const ultimaCopia = e.ultima_copia || (e.tiene_copias ? 'Fecha no disponible' : 'Sin recepción registrada');
           const estadoAgente = !e.tiene_monitor ? 'Sin agente'
@@ -197,7 +197,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
         })}
       </tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta="equipos" />
-      <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no existe historial para el equipo.</p>
+      <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin historial de copias» indica que no hay copias asociadas a este equipo en el panel; no significa que no lleguen avisos.</p>
     </section>
   </section>;
 }
