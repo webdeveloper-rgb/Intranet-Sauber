@@ -322,7 +322,7 @@ try {
 
     // Índices para las consultas del panel: historial ordenado por fecha,
     // errores por equipo/estado y avisos pendientes de importar.
-    $migrations[27] = static function (PDO $pdo): void {
+    $asegurarIndicesPanel = static function (PDO $pdo): void {
         $indices = [
             ['copias', 'idx_copias_fecha_id', '(fecha,id)'],
             ['copias', 'idx_copias_equipo_estado_fecha', '(equipo_id,estado,fecha,id)'],
@@ -341,6 +341,10 @@ try {
             }
         }
     };
+    $migrations[27] = $asegurarIndicesPanel;
+    // La 27 ya estaba aplicada en algunas instalaciones antes de ampliar su lista de
+    // índices; la 28 repite la misma comprobación (idempotente) para crear los que falten.
+    $migrations[28] = $asegurarIndicesPanel;
 
     foreach ($migrations as $version => $migration) {
         if ($version <= $current) {
