@@ -155,7 +155,7 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
     {datos && <div className="dashboard-panel equipos-listado">
       {filas.length ? <>
         <div className="equipos-table-wrap"><table className="equipos-table"><thead><tr>
-        <th>Equipo / tipo</th><th>Cliente</th><th>Estado de copias</th><th>Último informe del agente</th><th>Atención</th><th><span className="sr-only">Acciones</span></th>
+        <th>Equipo / tipo</th><th>Cliente</th><th>Copias</th><th>Agente</th><th>Atención</th><th><span className="sr-only">Acciones</span></th>
       </tr></thead><tbody>{pagina.items.map((e) => {
         const path = `/clientes/${e.cliente_id || 'sin-asignar'}/equipos/${e.id}`;
         return <tr key={e.id} className="equipos-row-link" tabIndex={0} role="button"
@@ -171,14 +171,12 @@ export default function Equipos({ modo = 'equipos', filtros = {}, refreshSignal 
           <td data-label="Cliente">{e.cliente_id ? <a href={rutaHref(`/clientes/${e.cliente_id}`)} onClick={(event) => abrir(event, `/clientes/${e.cliente_id}`)}>{e.cliente || 'Ver cliente'}</a> : <span className="equipos-muted">Sin asignar</span>}</td>
           <td data-label="Copias"><span className={e.sin_copia ? 'equipos-warning' : ''}>{e.sin_copia ? 'Error crítico sin copia' : e.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias'}</span>
             {!e.sin_copia && Number(e.errores_pendientes) > 0 && <div className="equipos-warning">{e.errores_pendientes} {Number(e.errores_pendientes) === 1 ? 'fallo' : 'fallos'} de copia</div>}
-            <small>{e.ultima_copia ? `Última: ${e.ultima_copia}` : e.tiene_copias ? 'Fecha no disponible' : '—'}{e.software ? ` · ${e.software}` : ''}</small></td>
-          <td data-label="Agente"><span className={e.sin_informe ? 'equipos-warning' : ''}>{!e.tiene_monitor ? 'Sin agente' : e.sin_informe ? 'Sin informar >24 h' : e.monitor_last_seen || 'Sin fecha de informe'}</span>
-            {e.sin_informe && <small>{e.monitor_last_seen}</small>}</td>
+            <small>{e.ultima_copia ? `Última: ${e.ultima_copia}` : e.tiene_copias ? 'Fecha no disponible' : '—'}{e.software && e.software !== 'MonitorAgent' ? ` · ${e.software}` : ''}</small></td>
+          <td data-label="Agente"><span className={e.sin_informe ? 'equipos-warning' : ''}>{!e.tiene_monitor ? 'Sin agente' : e.sin_informe ? 'Sin informar >24 h' : e.monitor_last_seen ? 'Informando' : 'Informe no disponible'}</span>
+            {e.tiene_monitor && <small>Último informe: {e.monitor_last_seen || 'Fecha no disponible'}</small>}</td>
           <td data-label="Atención"><div className="queue-badges">{e.critico && <span className="queue-priority level-3">Hardware crítico</span>}
             {Number(e.total_errores_evento) > 0 && <span className="queue-badge error">Eventos / alertas: {e.total_errores_evento}</span>}
-            {e.sin_copia && <span className="queue-badge warning">Sin copia &gt;24 h</span>}{e.sin_informe && <span className="queue-badge warning">Revisar agente</span>}
-            {!incidencia(e) && <span className="equipos-muted">{e.estadoDisponible ? 'Sin incidencias detectadas' : 'Estado parcial'}</span>}
-            {Number(e.errores_pendientes) > 0 && !e.critico && <span className="queue-badge error">Revisar fallos de copia</span>}
+            {!(e.critico || Number(e.total_errores_evento) > 0) && <span className="equipos-muted">{e.estadoDisponible ? 'Sin alertas de hardware ni eventos' : 'Estado parcial'}</span>}
           </div></td><td data-label="Acciones"><a className="equipos-open" href={rutaHref(path)} onClick={(event) => abrir(event, path)} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a>{!e.cliente_id && <a className="equipos-open equipos-assign" href={rutaHref(`/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} onClick={(event) => abrir(event, `/clientes/sin-asignar/equipos/${e.id}?tab=configuracion`)} aria-label={`Asignar cliente a ${e.nombre}`}>Asignar cliente</a>}</td></tr>;
       })}</tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta={esServidores ? 'servidores' : 'equipos'} />
