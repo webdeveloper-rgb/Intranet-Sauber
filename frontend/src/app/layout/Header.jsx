@@ -26,7 +26,7 @@ export default function Header({ nombre, vista, etiquetaVista, onNavegar, esAdmi
     {abierto && <button className="sidebar-overlay" aria-label="Cerrar navegación" onClick={() => setAbierto(false)} />}
     <aside className={`dashboard-sidebar${abierto ? ' is-open' : ''}`} id="dashboard-navigation" aria-label="Panel Sauber">
       <a className="sidebar-logo" href={rutaHref('/')} onClick={(event) => navegar(event, '/')}>
-        <img src="assets/logo.png" alt="Sauber Ofimática, ir al resumen" />
+        <img src="/assets/logo.png" alt="Sauber Ofimática, ir al resumen" />
       </a>
       <span className="sidebar-caption">ESPACIO DE TRABAJO</span>
       <nav className="sidebar-nav" aria-label="Navegación principal">

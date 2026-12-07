@@ -6,19 +6,27 @@ require_once __DIR__ . '/../../Backup/ClassificationRules.php';
 function dashboard_inicio_listar(PDO $pdo): array
 {
     $estadisticas = [];
-    $copias = $pdo->query("SELECT equipo_id,SUM(total) AS total FROM (
-            SELECT cp.equipo_id,COUNT(*) AS total FROM copias cp
-                WHERE cp.equipo_id IS NOT NULL AND cp.estado='ERROR'
-                  AND NOT EXISTS (SELECT 1 FROM copias ok WHERE ok.equipo_id=cp.equipo_id AND ok.estado='OK' AND ok.fecha >= cp.fecha)
-                  AND NOT EXISTS (SELECT 1 FROM correo_copias ok WHERE ok.equipo_id=cp.equipo_id AND ok.importada=0 AND ok.estado='OK' AND ok.fecha >= cp.fecha)
-                GROUP BY cp.equipo_id
+    // Un único agregado en vez de cuatro subconsultas correlacionadas por error.
+    // Un error queda resuelto si existe un OK posterior en el historial o en staging.
+    $copias = $pdo->query("SELECT errores.equipo_id, COUNT(*) AS total
+        FROM (
+            SELECT equipo_id, fecha FROM copias
+                WHERE equipo_id IS NOT NULL AND estado='ERROR'
             UNION ALL
-            SELECT cc.equipo_id,COUNT(*) AS total FROM correo_copias cc
-                WHERE cc.equipo_id IS NOT NULL AND cc.importada=0 AND cc.estado='ERROR'
-                  AND NOT EXISTS (SELECT 1 FROM copias ok WHERE ok.equipo_id=cc.equipo_id AND ok.estado='OK' AND ok.fecha >= cc.fecha)
-                  AND NOT EXISTS (SELECT 1 FROM correo_copias ok WHERE ok.equipo_id=cc.equipo_id AND ok.importada=0 AND ok.estado='OK' AND ok.fecha >= cc.fecha)
-                GROUP BY cc.equipo_id
-        ) errores GROUP BY equipo_id")->fetchAll();
+            SELECT equipo_id, fecha FROM correo_copias
+                WHERE equipo_id IS NOT NULL AND importada=0 AND estado='ERROR'
+        ) errores
+        LEFT JOIN (
+            SELECT equipo_id, MAX(fecha) AS ultima_ok FROM (
+                SELECT equipo_id, fecha FROM copias
+                    WHERE equipo_id IS NOT NULL AND estado='OK'
+                UNION ALL
+                SELECT equipo_id, fecha FROM correo_copias
+                    WHERE equipo_id IS NOT NULL AND importada=0 AND estado='OK'
+            ) ok GROUP BY equipo_id
+        ) resueltos ON resueltos.equipo_id = errores.equipo_id
+        WHERE resueltos.ultima_ok IS NULL OR errores.fecha > resueltos.ultima_ok
+        GROUP BY errores.equipo_id")->fetchAll();
     foreach ($copias as $row) {
         $id = (int) $row['equipo_id'];
         $estadisticas[$id] = ['copias' => (int) $row['total'], 'eventos' => 0, 'ultimo' => null, 'en_curso' => 0, 'productos_copia' => []];
@@ -161,17 +169,23 @@ final class ReadController
         }
 
         if ($action === 'novedades') {
-            $r = db()->query('SELECT COALESCE(MAX(id), 0) AS m FROM copias')->fetch();
-            $staging = (int) db()->query('SELECT COALESCE(MAX(id), 0) FROM correo_copias')->fetchColumn();
-            $ingesta = (int) db()->query("SELECT COALESCE(MAX(id), 0) FROM correo_sync_log WHERE origen='n8n'")->fetchColumn();
-            $eventos = (int) db()->query('SELECT COALESCE(MAX(id),0) FROM monitor_eventos')->fetchColumn();
-            $alertasActivas = db()->query('SELECT id,severidad,titulo,detalle,ultima_vez FROM monitor_alertas WHERE activo=1 ORDER BY id')->fetchAll();
+            $pdo = db();
+            // Materializa primero los avisos "sin copia": si se crean después de leer
+            // MAX(id), el siguiente sondeo detecta un cambio falso y recarga el panel.
+            copias_sin_recibir_cache($pdo);
+            // Las filas SIN_COPIA son generadas por el propio panel, no por n8n:
+            // no deben contar como novedad.
+            $r = $pdo->query("SELECT COALESCE(MAX(id), 0) AS m FROM copias WHERE codigo IS NULL OR codigo<>'SIN_COPIA'")->fetch();
+            $staging = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) FROM correo_copias')->fetchColumn();
+            $ingesta = (int) $pdo->query("SELECT COALESCE(MAX(id), 0) FROM correo_sync_log WHERE origen='n8n'")->fetchColumn();
+            $eventos = (int) $pdo->query('SELECT COALESCE(MAX(id),0) FROM monitor_eventos')->fetchColumn();
+            $alertasActivas = $pdo->query('SELECT id,severidad,titulo,detalle,ultima_vez FROM monitor_alertas WHERE activo=1 ORDER BY id')->fetchAll();
             if (empty($_SESSION['mig_tipos']) || empty($_SESSION['mig_dias_copia'])) {
-                asegurar_tablas_equipos(db());
+                asegurar_tablas_equipos($pdo);
                 $_SESSION['mig_tipos'] = 1;
                 $_SESSION['mig_dias_copia'] = 1;
             }
-            $sinCopia = copias_sin_recibir_cache(db());
+            $sinCopia = copias_sin_recibir_cache($pdo);
             $ausentes = array_map(
                 static fn($c) => [$c['id'], $c['cliente'], $c['equipo'], $c['fecha_esperada'], $c['fecha'], $c['ultima_copia']],
                 $sinCopia
@@ -221,7 +235,9 @@ final class ReadController
             // Materializa primero los fallos de copia esperada para que aparezcan
             // en esta misma primera respuesta del historial.
             copias_sin_recibir_cache($pdo);
-            $query = $pdo->prepare($sql . ' ORDER BY cursor_fecha DESC, id DESC LIMIT 3001');
+            // fecha es la columna indexada; cursor_fecha es un DATE_FORMAT calculado
+            // que obligaba a un filesort de todo el historial en cada carga.
+            $query = $pdo->prepare($sql . ' ORDER BY fecha DESC, id DESC LIMIT 3001');
             $query->execute($params);
             $rows = $query->fetchAll();
             $truncado = count($rows) > 3000;
@@ -381,7 +397,7 @@ final class ReadController
         }
 
         if ($action === 'equipos') {
-            $listado = equipos_listado();
+            $listado = panel_cache_lectura('equipos', 20, static fn(): array => equipos_listado());
             $_SESSION['mig_tipos'] = 1;
             $_SESSION['mig_dias_copia'] = 1;
             out($listado);
@@ -428,6 +444,10 @@ final class ReadController
         }
 
         if ($action === 'dashboard_resumen') {
+            $cacheado = panel_cache_lectura('dashboard_resumen', 20);
+            if ($cacheado !== null) {
+                out($cacheado);
+            }
             $pdo = db();
             asegurar_tablas_equipos($pdo);
             asegurar_tablas_sync($pdo);
@@ -480,15 +500,17 @@ final class ReadController
                 TIMESTAMPDIFF(HOUR,inicio,NOW()) AS horas FROM correo_sync_log WHERE origen='n8n' ORDER BY id DESC LIMIT 1")->fetch() ?: null;
             $sync = $pdo->query("SELECT DATE_FORMAT(inicio,'%Y-%m-%d %H:%i') AS fecha,ok FROM sync_log ORDER BY id DESC LIMIT 1")->fetch() ?: null;
             if ($ingesta) $ingesta['retrasada'] = (int) $ingesta['horas'] >= max(1, (int) cfg('ingest_alert_hours', 24));
-            out(['equipos' => array_values($cola), 'resumen' => [
+            $respuesta = ['equipos' => array_values($cola), 'resumen' => [
                 'total_equipos' => count($parque), 'sin_asignar' => $sinAsignar,
                 'sin_informe' => $sinInforme, 'agentes' => $agentes, 'sin_copia' => count($sinCopia),
             ], 'copias' => $copias, 'integraciones' => ['ingesta' => $ingesta, 'clientes' => $sync],
-                'actualizado' => gmdate('c')]);
+                'actualizado' => gmdate('c')];
+            panel_cache_guardar('dashboard_resumen', $respuesta, 20);
+            out($respuesta);
         }
 
         if ($action === 'panel_inicio') {
-            out(['equipos' => dashboard_inicio_listar(db())]);
+            out(panel_cache_lectura('panel_inicio', 20, static fn(): array => ['equipos' => dashboard_inicio_listar(db())]));
         }
 
         if ($action === 'notificaciones') {

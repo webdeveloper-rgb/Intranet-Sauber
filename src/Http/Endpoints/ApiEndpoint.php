@@ -10,6 +10,7 @@ require __DIR__ . '/../../Integration/ClientApi.php';
 require __DIR__ . '/../../Equipment/EquipmentService.php';
 require __DIR__ . '/../../Security/ApiTokens.php';
 require __DIR__ . '/../../Backup/CopyRepository.php';
+require __DIR__ . '/../../Cache.php';
 require __DIR__ . '/../JsonResponse.php';
 require __DIR__ . '/../Controllers/ReadController.php';
 require __DIR__ . '/../Controllers/HistoryController.php';
@@ -86,6 +87,8 @@ try {
         fail('Token de seguridad no válido, recarga la página', 403);
     }
     session_write_close();
+    // Cualquier escritura deja sin efecto las copias cacheadas de las lecturas pesadas.
+    panel_cache_invalidar_lecturas();
 
     $handlers = [
         HistoryController::class,

@@ -320,6 +320,26 @@ try {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     };
 
+    // Índices para las consultas del panel: historial ordenado por fecha,
+    // errores por equipo/estado y avisos pendientes de importar.
+    $migrations[27] = static function (PDO $pdo): void {
+        $indices = [
+            ['copias', 'idx_copias_fecha_id', '(fecha,id)'],
+            ['copias', 'idx_copias_equipo_estado_fecha', '(equipo_id,estado,fecha,id)'],
+            ['correo_copias', 'idx_correo_copias_importada_fecha', '(importada,fecha,id)'],
+            ['correo_copias', 'idx_correo_copias_equipo_estado', '(equipo_id,importada,estado,fecha)'],
+            ['monitor_eventos', 'idx_monitor_eventos_equipo_tiempo', '(equipo_id,event_time,id)'],
+        ];
+        foreach ($indices as [$tabla, $nombre, $columnas]) {
+            $existe = $pdo->prepare('SELECT COUNT(*) FROM information_schema.statistics
+                WHERE table_schema=DATABASE() AND table_name=? AND index_name=?');
+            $existe->execute([$tabla, $nombre]);
+            if (!(int) $existe->fetchColumn()) {
+                $pdo->exec("ALTER TABLE `$tabla` ADD KEY `$nombre` $columnas");
+            }
+        }
+    };
+
     foreach ($migrations as $version => $migration) {
         if ($version <= $current) {
             continue;

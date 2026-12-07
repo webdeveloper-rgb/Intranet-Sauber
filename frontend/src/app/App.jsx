@@ -194,7 +194,7 @@ export default function App() {
       finally { comprobando = false; }
     };
     comprobar();
-    const t = setInterval(comprobar, 15000);
+    const t = setInterval(comprobar, 60000);
     return () => {
       activa = false;
       clearInterval(t);
