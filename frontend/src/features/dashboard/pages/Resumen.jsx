@@ -149,25 +149,22 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       </div>
       {!filas.length && <div className="empty-state" role="status">{!equiposDisponibles ? !datos && cargando ? 'Cargando equipos…' : 'Datos de equipos no disponibles.' : filtro === 'incidencias' && !busqueda ? 'No hay incidencias activas de copias o monitorización.' : 'No hay equipos que coincidan con estos filtros.'}</div>}
       <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table">
-        <thead><tr><th>Equipo / cliente</th><th>Copias · estado y última recepción</th><th>Agente · último informe</th><th>Incidencia activa</th><th><span className="sr-only">Ficha</span></th></tr></thead><tbody>
+        <thead><tr><th>Equipo / cliente</th><th>Copias · estado y última recepción</th><th>Agente · último informe</th><th>Hardware y eventos</th><th><span className="sr-only">Ficha</span></th></tr></thead><tbody>
         {pagina.items.map((e) => {
           const erroresCopia = Number(e.errores_pendientes || 0);
           const ultimoEvento = e.errores_evento?.[0]?.titulo;
           const estadoCopia = erroresCopia
-            ? `${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
+            ? 'Copias recibidas correctamente'
             : e.sin_copia ? 'Sin copia >24 h'
               : e.copias_en_curso ? 'Copia en curso'
-                : e.tiene_copias ? 'Sin fallos registrados' : 'Sin copias recibidas';
-          const claseCopia = erroresCopia ? 'error' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
+                : e.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias';
+          const claseCopia = erroresCopia ? 'ok' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
           const ultimaCopia = e.ultima_copia || (e.tiene_copias ? 'Fecha no disponible' : 'Sin recepción registrada');
           const estadoAgente = !e.tiene_monitor ? 'Sin agente'
             : e.sin_informe ? 'Sin informe >24 h'
               : e.monitor_last_seen ? 'Agente informando' : 'Informe no disponible';
           const ultimoInforme = e.monitor_last_seen || (e.tiene_monitor ? 'Fecha no disponible' : '—');
-          const incidenciaActual = ultimoEvento || (e.critico ? 'Alerta crítica de hardware'
-            : erroresCopia ? 'Errores de copia pendientes'
-              : e.sin_copia ? 'No se recibió una copia en más de 24 h'
-                : e.sin_informe ? 'El agente no informa desde hace más de 24 h' : '—');
+          const incidenciaActual = ultimoEvento || (e.critico ? 'Alerta crítica de hardware' : '—');
           return <tr key={e.id} className="dashboard-row-link" tabIndex={0} role="link"
             aria-label={`Abrir ficha de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
             onKeyDown={(event) => {
@@ -184,6 +181,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
             </td>
             <td data-label="Copias">
               <span className={`operations-state ${claseCopia}`}>{estadoCopia}</span>
+              {erroresCopia > 0 && <span className="operations-state error">{erroresCopia} {erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}</span>}
               {e.sin_copia && erroresCopia > 0 && <span className="operations-state warning">Sin copia &gt;24 h</span>}
               <small>Última recepción: {ultimaCopia}</small>
             </td>
@@ -191,13 +189,13 @@ export default function Resumen({ refreshSignal, onNavigate }) {
               <span className={`operations-state${e.sin_informe ? ' warning' : !e.tiene_monitor || !e.monitor_last_seen ? ' muted' : ' ok'}`}>{estadoAgente}</span>
               <small>Último informe: {ultimoInforme}</small>
             </td>
-            <td data-label="Incidencia activa" className="queue-event">{incidenciaActual}</td>
+            <td data-label="Hardware y eventos" className="queue-event">{incidenciaActual}</td>
             <td data-label="Ficha"><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a></td>
           </tr>;
         })}
       </tbody></table></div>
       <Paginacion total={filas.length} pagina={pagina.page} paginas={pagina.pageCount} porPagina={pagina.pageSize} onCambiar={pagina.setPage} etiqueta="equipos" />
-      <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin copias recibidas» indica que no existe historial para el equipo.</p>
+      <p className="dashboard-queue-note">La falta de informes no confirma una desconexión. «Sin historial de copias» indica que no hay copias asociadas a este equipo en el panel; no significa que no lleguen avisos.</p>
     </section>
   </section>;
 }

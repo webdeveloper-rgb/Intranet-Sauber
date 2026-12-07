@@ -19,8 +19,7 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ul
   const eventosWindowsCount = eventosWindowsDisponibles ? Number(eventosWindows) : null;
   const diagnosticoIncompleto = alertas === null || !eventosWindowsDisponibles;
   const alertaCritica = alertas?.some((alerta) => alerta.severidad === 'critical');
-  const estadoCopias = errores ? `${errores} ${errores === 1 ? 'fallo registrado' : 'fallos registrados'}`
-    : equipo.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin copias recibidas';
+  const estadoCopias = equipo.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias';
   const estadoMonitor = !equipo.tiene_monitor ? 'Sin agente de monitorización'
     : cargandoMonitor ? 'Consultando el último informe…' : errorMonitor ? 'Estado no disponible'
       : !datosMonitor?.monitor ? 'Informe no disponible'
@@ -63,9 +62,10 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ul
         <div className="ficha-estado-operativo-content">
           <div className="ficha-estado-operativo-title">
             <h3>Copias</h3>
-            <span className={`ficha-estado-operativo-status${errores ? ' error' : equipo.tiene_copias ? ' correcto' : ' desconocido'}`}>{estadoCopias}</span>
+            <span className={`ficha-estado-operativo-status${equipo.tiene_copias ? ' correcto' : ' desconocido'}`}>{estadoCopias}</span>
+            {errores > 0 && <span className="ficha-estado-operativo-status error">{errores} {errores === 1 ? 'fallo registrado' : 'fallos registrados'}</span>}
           </div>
-          <p>Última recepción: <strong>{ultimaCopia || (equipo.tiene_copias ? 'No disponible' : 'Sin copias recibidas')}</strong></p>
+          <p>Última recepción: <strong>{ultimaCopia || (equipo.tiene_copias ? 'No disponible' : 'Sin historial de copias')}</strong></p>
         </div>
         <button className="btn sec" type="button" onClick={() => onCambiar('copias')}>Abrir Copias <Icon name="arrow" size={14} /></button>
       </div>

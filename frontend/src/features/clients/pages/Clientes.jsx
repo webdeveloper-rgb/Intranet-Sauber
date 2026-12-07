@@ -480,7 +480,7 @@ export default function Clientes({ sesion, refreshSignal = 0, clienteId = null, 
   }, new Map())].map(([nombre, tareas]) => ({ nombre, tareas }));
 
   const ultimaCopiaFicha = equipoActual
-    ? equipoActual.ultima_copia || historial[0]?.fecha || (historialFallo ? 'No disponible' : cargandoHistorial ? 'Consultando…' : 'Sin copias recibidas')
+    ? equipoActual.ultima_copia || historial[0]?.fecha || (historialFallo ? 'No disponible' : cargandoHistorial ? 'Consultando…' : 'Sin historial de copias')
     : '';
   const ultimoInformeFicha = !equipoActual?.tiene_monitor ? 'Sin agente'
     : cargandoMonitor ? 'Consultando…' : falloMonitor ? 'No disponible'
