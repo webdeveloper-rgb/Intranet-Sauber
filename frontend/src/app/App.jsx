@@ -117,9 +117,11 @@ export default function App() {
   }, []);
 
   const volver = useCallback(() => {
+    // Retroceso real del navegador: el evento popstate actualiza la ruta y cierra
+    // el detalle. Antes se reproducía la ruta anterior con replaceState, que no
+    // retrocedía en el historial y se comportaba como un cambio de estado.
     if (historialInterno.current.length > 0) {
-      const destinoAnterior = historialInterno.current.pop();
-      navegar(destinoAnterior, { replace: true });
+      window.history.back();
       return;
     }
     const actual = leerRuta();
@@ -238,8 +240,14 @@ export default function App() {
   }, [navegar]);
   const cerrar = useCallback(() => {
     setCopiaSeleccionada(null);
+    // Si el detalle se abrió como una entrada del historial, retrocede en vez
+    // de apilar una ruta nueva (así el siguiente "Volver" no vuelve al detalle).
+    if (leerRuta().copiaId) {
+      volver();
+      return;
+    }
     navegar('/copias');
-  }, [navegar]);
+  }, [navegar, volver]);
   const abrirEquipoDeCopia = useCallback((copia) => {
     if (!copia?.equipo_id) return;
     const cliente = copia.cliente_id || 'sin-asignar';
