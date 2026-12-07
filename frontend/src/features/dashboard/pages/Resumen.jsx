@@ -149,7 +149,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
       </div>
       {!filas.length && <div className="empty-state" role="status">{!equiposDisponibles ? !datos && cargando ? 'Cargando equipos…' : 'Datos de equipos no disponibles.' : filtro === 'incidencias' && !busqueda ? 'No hay incidencias activas de copias o monitorización.' : 'No hay equipos que coincidan con estos filtros.'}</div>}
       <div className="dashboard-table-wrap" hidden={!filas.length}><table className="dashboard-table">
-        <thead><tr><th>Equipo / cliente</th><th>Copias · estado y última recepción</th><th>Agente · último informe</th><th>Incidencia activa</th><th><span className="sr-only">Ficha</span></th></tr></thead><tbody>
+        <thead><tr><th>Equipo / cliente</th><th>Copias · estado y última recepción</th><th>Agente · último informe</th><th>Hardware y eventos</th><th><span className="sr-only">Ficha</span></th></tr></thead><tbody>
         {pagina.items.map((e) => {
           const erroresCopia = Number(e.errores_pendientes || 0);
           const ultimoEvento = e.errores_evento?.[0]?.titulo;
@@ -164,10 +164,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
             : e.sin_informe ? 'Sin informe >24 h'
               : e.monitor_last_seen ? 'Agente informando' : 'Informe no disponible';
           const ultimoInforme = e.monitor_last_seen || (e.tiene_monitor ? 'Fecha no disponible' : '—');
-          const incidenciaActual = ultimoEvento || (e.critico ? 'Alerta crítica de hardware'
-            : erroresCopia ? 'Errores de copia pendientes'
-              : e.sin_copia ? 'No se recibió una copia en más de 24 h'
-                : e.sin_informe ? 'El agente no informa desde hace más de 24 h' : '—');
+          const incidenciaActual = ultimoEvento || (e.critico ? 'Alerta crítica de hardware' : '—');
           return <tr key={e.id} className="dashboard-row-link" tabIndex={0} role="link"
             aria-label={`Abrir ficha de ${e.nombre}`} onClick={(event) => abrirFila(event, e)}
             onKeyDown={(event) => {
@@ -192,7 +189,7 @@ export default function Resumen({ refreshSignal, onNavigate }) {
               <span className={`operations-state${e.sin_informe ? ' warning' : !e.tiene_monitor || !e.monitor_last_seen ? ' muted' : ' ok'}`}>{estadoAgente}</span>
               <small>Último informe: {ultimoInforme}</small>
             </td>
-            <td data-label="Incidencia activa" className="queue-event">{incidenciaActual}</td>
+            <td data-label="Hardware y eventos" className="queue-event">{incidenciaActual}</td>
             <td data-label="Ficha"><a className="queue-open" href={rutaHref(destino(e))} onClick={(event) => navegar(event, destino(e))} aria-label={`Abrir ficha de ${e.nombre}`}>Abrir ficha ↗</a></td>
           </tr>;
         })}
