@@ -19,8 +19,8 @@ export default function FichaEquipo({ equipo, pestana = 'resumen', onCambiar, ul
   const eventosWindowsCount = eventosWindowsDisponibles ? Number(eventosWindows) : null;
   const diagnosticoIncompleto = alertas === null || !eventosWindowsDisponibles;
   const alertaCritica = alertas?.some((alerta) => alerta.severidad === 'critical');
-  const estadoCopias = errores ? `${errores} ${errores === 1 ? 'fallo registrado' : 'fallos registrados'}`
-    : equipo.tiene_copias ? 'Sin fallos de copia registrados' : 'Sin historial de copias';
+  const estadoCopias = errores ? `Copias recibidas correctamente · ${errores} ${errores === 1 ? 'fallo registrado' : 'fallos registrados'}`
+    : equipo.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias';
   const estadoMonitor = !equipo.tiene_monitor ? 'Sin agente de monitorización'
     : cargandoMonitor ? 'Consultando el último informe…' : errorMonitor ? 'Estado no disponible'
       : !datosMonitor?.monitor ? 'Informe no disponible'

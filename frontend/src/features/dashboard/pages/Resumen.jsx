@@ -154,10 +154,10 @@ export default function Resumen({ refreshSignal, onNavigate }) {
           const erroresCopia = Number(e.errores_pendientes || 0);
           const ultimoEvento = e.errores_evento?.[0]?.titulo;
           const estadoCopia = erroresCopia
-            ? `${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
+            ? `Copias recibidas correctamente · ${erroresCopia} ${erroresCopia === 1 ? 'fallo registrado' : 'fallos registrados'}`
             : e.sin_copia ? 'Sin copia >24 h'
               : e.copias_en_curso ? 'Copia en curso'
-                : e.tiene_copias ? 'Sin fallos registrados' : 'Sin historial de copias';
+                : e.tiene_copias ? 'Copias recibidas correctamente' : 'Sin historial de copias';
           const claseCopia = erroresCopia ? 'error' : e.sin_copia ? 'warning' : e.copias_en_curso ? 'running' : e.tiene_copias ? 'ok' : 'muted';
           const ultimaCopia = e.ultima_copia || (e.tiene_copias ? 'Fecha no disponible' : 'Sin recepción registrada');
           const estadoAgente = !e.tiene_monitor ? 'Sin agente'
