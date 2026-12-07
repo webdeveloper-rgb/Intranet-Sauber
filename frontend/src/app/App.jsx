@@ -106,9 +106,16 @@ export default function App() {
   const navegar = useCallback((path, { replace = false } = {}) => {
     const href = rutaHref(path);
     const actual = `${window.location.pathname}${window.location.search}`;
+    // El panel lateral de una copia (/copias/:id) no cuenta como una página: al salir
+    // de él hacia otra vista se sustituye su entrada del historial en vez de apilar
+    // otra, así "Volver" retrocede a la página anterior (la lista) y no reabre el panel.
+    const rutaActual = leerRuta();
+    const saleDelLateral = rutaActual.vista === 'copias' && Boolean(rutaActual.copiaId)
+      && !/^\/copias\/\d+$/.test(path);
+    const sustituir = replace || saleDelLateral;
     if (actual !== href) {
-      if (!replace) historialInterno.current.push(actual);
-      window.history[replace ? 'replaceState' : 'pushState']({ panelSauber: true }, '', href);
+      if (!sustituir) historialInterno.current.push(actual);
+      window.history[sustituir ? 'replaceState' : 'pushState']({ panelSauber: true }, '', href);
       hrefActual.current = href;
     }
     setRuta(leerRuta());
