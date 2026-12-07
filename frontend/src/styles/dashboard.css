@@ -154,19 +154,6 @@ aside.historial-vm-modal { display: flex; flex-direction: column; gap: 5px; top:
 .equipo-combinar fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 12px; min-width: 0; }
 
 /* Persistent global classification rules */
-.por-clasificar-page .clasificacion-reglas-aviso {
-  display: grid;
-  gap: 4px;
-  padding: 13px 15px;
-  border: 1px solid var(--bd);
-  border-left: 3px solid var(--brand);
-  border-radius: 7px;
-  background: var(--brand-s);
-  color: var(--mut);
-  line-height: 1.5;
-}
-.clasificacion-reglas-aviso strong { color: var(--brand-t); font-size: 13px; }
-.clasificacion-reglas-aviso span { font-size: 13px; }
 .por-clasificar-page .clasificacion-reglas {
   display: grid;
   gap: 12px;

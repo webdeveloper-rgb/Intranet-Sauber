@@ -61,10 +61,6 @@ export default function PorClasificar({ copias, cargando, error, onClasificar, o
         {cargando ? 'Actualizando...' : 'Actualizar'}
       </button>} />
     {error && <div className="errbox" role="alert">No se pudieron cargar las copias: {error} <button className="btn sec" onClick={() => onRecargar()}>Reintentar</button></div>}
-    <aside className="clasificacion-reglas-aviso">
-      <strong>Las reglas son globales y persistentes</strong>
-      <span>Se aplican a coincidencias pendientes de cualquier equipo y tarea, y también a futuras copias con el mismo software, código y descripción de error.</span>
-    </aside>
     {!error && !pendientes.length && <div className="empty-state" role="status">
       <strong>No hay errores pendientes de clasificación</strong>
       <span>Cuando llegue un resultado ambiguo aparecerá aquí agrupado por tipo de fallo.</span>
