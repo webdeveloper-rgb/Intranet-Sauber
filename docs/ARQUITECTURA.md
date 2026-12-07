@@ -45,8 +45,8 @@ Los archivos PHP de la raiz son puntos de entrada de compatibilidad. La logica n
 1. El trigger IMAP recibe un mensaje. El workflow clasifica el aviso y conserva un `message_id` estable.
 2. El nodo HTTP envia avisos a `ingest.php` con `Authorization: Bearer ...` y JSON.
 3. `IngestEndpoint.php` valida metodo, tamano, JSON, limite de elementos y token.
-4. `IngestionService.php` adapta el formato n8n, aplica reglas conocidas del asunto, normaliza campos y rechaza valores invalidos.
-5. `ingesta_guardar()` usa una transaccion: crea o reutiliza el equipo, asigna cliente solo si la sugerencia coincide con un unico cliente activo e inserta el aviso en staging.
+4. `IngestionService.php` adapta el formato n8n, aplica reglas conocidas del asunto, normaliza campos y rechaza valores invalidos. Si el nombre recibido es el cliente, usa el hostname de `tarea` como equipo para no mezclar las copias de todos los equipos de la empresa.
+5. `ingesta_guardar()` usa una transaccion: crea o reutiliza el equipo, asigna cliente solo si la sugerencia coincide con un unico cliente activo e inserta el aviso en staging. Los nombres que son solo el cliente no se guardan como alias ni sirven para emparejar fichas.
 6. `message_key` es unico. Reintentar el mismo mensaje no duplica la copia. `WARNING` conserva una advertencia leve, `RUNNING` una operacion activa, `REVISION` un resultado ambiguo y `ERROR` un fallo confirmado. La copia guarda el resultado original, la procedencia y la evidencia de clasificacion.
 7. La revisión operativa se marca en el equipo. Cuando entra un nuevo `OK` después de esa revisión, se eliminan sus copias `ERROR` del historial y del staging dentro de la transacción; las notas ligadas a esas copias también se eliminan por cascada. Solo se conservan las claves de mensaje eliminadas para que n8n no restaure errores en un reintento.
 8. Los avisos en staging se muestran en el panel. Al asignar el equipo, `EquipmentService.php` importa las copias pendientes al historial definitivo.

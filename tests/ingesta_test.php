@@ -116,4 +116,39 @@ $same('COPIAS-PC', $cuerpoPrioridad['nombre'], 'prioriza equipo del cuerpo y lim
 $same('critico', $cuerpoPrioridad['severidad'], 'escala a crítico ante corrupción');
 $same('Error de corrupción en archivo destino', $cuerpoPrioridad['desc_error'], 'desc_error sin prefijo redundante cuando hay motivo');
 
+$same(true, ingesta_nombre_es_cliente('FACTIO', 'FACTIO'), 'detecta el cliente como nombre de equipo');
+$same(true, ingesta_nombre_es_cliente('FACTIO', 'ASESORES TRIBUTARIOS FACTIO SL'), 'detecta el cliente con forma jurídica');
+$same(false, ingesta_nombre_es_cliente('PC TRINI', 'ASESORES TRIBUTARIOS FACTIO SL'), 'un hostname real no es el cliente');
+$same('PC TRINI', ingesta_equipo_desde_tarea('PC TRINI'), 'extrae el equipo del nombre de la tarea');
+$same('LAPTOP-ANA', ingesta_equipo_desde_tarea('Copia diaria LAPTOP-ANA'), 'extrae el equipo de una tarea con texto');
+$same(null, ingesta_equipo_desde_tarea('Copia diaria'), 'una tarea sin hostname no inventa un equipo');
+$same(null, ingesta_equipo_desde_tarea('Backup diario'), 'una tarea genérica no inventa un equipo');
+
+$clienteComoEquipo = ingesta_normalizar(ingesta_adaptar([
+    'message_id' => '<factio-pc-trini@example.test>',
+    'asunto' => '[Success] FACTIO - Wednesday, 02 December 2026 08:39:15',
+    'fecha' => '2026-12-02T08:39:15+01:00',
+    'software' => 'Veeam',
+    'cliente' => 'ASESORES TRIBUTARIOS FACTIO SL',
+    'equipo' => 'FACTIO',
+    'tarea' => 'PC TRINI',
+    'resultado' => 'CORRECTA',
+    'clasificacion_fuente' => 'n8n_ai_gpt4o_mini',
+]));
+$same('PC TRINI', $clienteComoEquipo['nombre'], 'usa la tarea como equipo cuando el aviso solo trae el cliente');
+$same('PC TRINI', $clienteComoEquipo['tarea'], 'conserva la tarea original en la copia');
+$same('ASESORES TRIBUTARIOS FACTIO SL', $clienteComoEquipo['sugerido'], 'conserva el cliente sugerido');
+
+$sinHostEnTarea = ingesta_normalizar(ingesta_adaptar([
+    'message_id' => '<factio-sin-host@example.test>',
+    'asunto' => '[Success] FACTIO',
+    'fecha' => '2026-12-02T08:48:00+01:00',
+    'software' => 'Veeam',
+    'cliente' => 'FACTIO',
+    'equipo' => 'FACTIO',
+    'tarea' => 'Copia diaria',
+    'resultado' => 'CORRECTA',
+]));
+$same('FACTIO', $sinHostEnTarea['nombre'], 'sin hostname en la tarea mantiene el nombre recibido para revisión manual');
+
 echo "{$checks} comprobaciones de ingesta correctas.\n";

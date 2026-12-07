@@ -180,6 +180,10 @@ Guarda la API key de OpenAI como credencial de n8n y vuelve a enlazarla en el no
 
 Cada aviso debe incluir un identificador estable (message_id) para que la ingesta pueda reconocer reintentos y evitar duplicados. Los avisos aceptados crean o reutilizan un equipo; los que aún no tienen cliente quedan en staging hasta que se asignen desde **Clientes**.
 
+El nombre de la empresa nunca se usa como nombre de equipo: cuando el aviso solo identifica al cliente (por ejemplo, `FACTIO`), la ingesta toma el hostname del nombre de la tarea (`PC TRINI`) para adscribir la copia a su ficha. Así las copias de todos los equipos de una misma empresa no acaban agrupadas en uno solo. Si la tarea tampoco incluye un hostname, la copia queda con el nombre recibido y se puede revisar manualmente.
+
+Si ya había copias adscritas al equipo equivocado por este motivo, ejecuta en el servidor `php scripts/reparar-copias-equipo.php` para ver la vista previa y `php scripts/reparar-copias-equipo.php --apply` para aplicar el cambio. El script solo mueve copias cuando el hostname de la tarea identifica un único equipo del mismo cliente.
+
 ## Conectar Monitor-Equipos
 
 1. Despliega Intranet-Sauber y ejecuta `php migrate.php` para aplicar las migraciones pendientes (actualmente, hasta la 16).

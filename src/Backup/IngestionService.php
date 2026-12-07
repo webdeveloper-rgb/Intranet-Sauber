@@ -164,6 +164,48 @@ function ingesta_normalizar_cliente(string $nombre): string
     return trim((string) preg_replace('/[^a-z0-9]+/i', ' ', (string) $sinForma));
 }
 
+/** Detecta que el "nombre de equipo" recibido es en realidad el nombre del cliente (FACTIO, ... SL). */
+function ingesta_nombre_es_cliente(string $nombre, ?string $cliente): bool
+{
+    $normalizado = ingesta_normalizar_cliente($nombre);
+    $normalizadoCliente = ingesta_normalizar_cliente((string) $cliente);
+    if ($normalizado === '' || $normalizadoCliente === '') {
+        return false;
+    }
+    if ($normalizado === $normalizadoCliente) {
+        return true;
+    }
+    // El cliente puede llegar con forma jurídica: "FACTIO" vs "ASESORES TRIBUTARIOS FACTIO SL".
+    return preg_match('/(?:^|\s)' . preg_quote($normalizado, '/') . '(?:\s|$)/u', $normalizadoCliente) === 1;
+}
+
+/** Saca el equipo real del nombre de la tarea cuando el aviso solo identifica al cliente. */
+function ingesta_equipo_desde_tarea(?string $tarea): ?string
+{
+    $texto = trim((string) $tarea);
+    if ($texto === '') {
+        return null;
+    }
+    $patron = '/\b((?:PC|LAPTOP|PORT[AÁ]TIL|ORDENADOR|DESKTOP|EQUIPO|SRV|SERVIDOR|SERVER|DC|SQL|HV|ESX|ESXI|NAS|BCK|RDS|APP|FS|TS)[\s_-]+[A-Z0-9][A-Z0-9._-]*(?:[\s_-]+[A-Z0-9][A-Z0-9._-]*)?)/iu';
+    if (preg_match($patron, $texto, $coincidencia) !== 1) {
+        return null;
+    }
+    $candidato = ingesta_limpiar_hostname($coincidencia[1]);
+    if ($candidato === null) {
+        return null;
+    }
+    $palabras = preg_split('/[\s_-]+/u', $candidato) ?: [];
+    array_shift($palabras); // tipo de equipo (PC, SRV, ...)
+    $ruido = ['diario', 'diaria', 'semanal', 'mensual', 'copia', 'copias', 'plan', 'tarea',
+        'completa', 'completo', 'incremental', 'diferencial', 'noche', 'manana', 'mañana', 'tarde', 'par', 'impar'];
+    foreach ($palabras as $palabra) {
+        if (in_array(strtolower($palabra), $ruido, true)) {
+            return null;
+        }
+    }
+    return $candidato;
+}
+
 /** Busca un único cliente activo con SATBK, primero exacto y si no, por nombre normalizado inequívoco. */
 function ingesta_buscar_cliente_unico(PDO $pdo, ?string $sugerido): ?int
 {
@@ -407,6 +449,7 @@ function ingesta_adaptar($it)
     $cliente = trim((string) ($it['cliente'] ?? ''));
     if (strcasecmp($cliente, 'SIN_CLIENTE') === 0)
         $cliente = '';
+    $tarea = ingesta_texto($it['tarea'] ?? null, 200, false, 'tarea');
 
     $tag = strtoupper(trim((string) ($it['tag'] ?? '')));
     $tagOrigen = strtolower(trim((string) ($it['tag_origen'] ?? '')));
@@ -457,6 +500,12 @@ function ingesta_adaptar($it)
     } else {
         $nombre = ingesta_limpiar_hostname($p['nombre']) ?? ($equipo !== '' ? $equipo : ($cliente !== '' ? $cliente : $asunto));
     }
+    // El cliente no es un equipo: si el aviso solo trae el nombre de la empresa,
+    // usa el hostname de la tarea (p. ej. "PC TRINI") para no mezclar copias de
+    // todos los equipos de la misma empresa en una sola ficha.
+    if (ingesta_nombre_es_cliente($nombre, $cliente)) {
+        $nombre = ingesta_equipo_desde_tarea($tarea) ?? $nombre;
+    }
 
     $motivo = trim((string) preg_replace('/\s+/u', ' ', (string) ($it['motivo'] ?? '')));
     if ($conflictoOk) {
@@ -471,7 +520,7 @@ function ingesta_adaptar($it)
         'software' => $software,
         'nombre' => $nombre,
         'maquina_virtual' => $it['maquina_virtual'] ?? null,
-        'tarea' => $it['tarea'] ?? null,
+        'tarea' => $tarea,
         'origen' => $asunto !== '' ? $asunto : $nombre,
         'sugerido' => $cliente !== '' ? $cliente : (ingesta_clasificar_nombre($nombre)['empresa'] ?? $p['sugerido']),
         'estado' => $estado,
@@ -602,27 +651,33 @@ function ingesta_guardar(PDO $pdo, array $d): array
                 $matchesById[(int) $row['id']] = $row;
             }
         };
-        $alias = $pdo->prepare("SELECT DISTINCT e.id,e.cliente_id FROM equipo_nombres n JOIN equipos e ON e.id=n.equipo_id
-            WHERE n.nombre=? AND (n.software=? OR n.software='MonitorAgent') LIMIT 3 FOR UPDATE");
-        $alias->execute([$d['nombre'], $d['software']]);
-        $collectMatches($alias->fetchAll());
+        // Un nombre que es solo el cliente no identifica ninguna ficha: emparejarlo
+        // por alias/historial mezclaría en un mismo equipo las copias de todos los
+        // equipos de esa empresa.
+        $nombreEsCliente = ingesta_nombre_es_cliente($d['nombre'], $d['sugerido'] ?? null);
+        if (!$nombreEsCliente) {
+            $alias = $pdo->prepare("SELECT DISTINCT e.id,e.cliente_id FROM equipo_nombres n JOIN equipos e ON e.id=n.equipo_id
+                WHERE n.nombre=? AND (n.software=? OR n.software='MonitorAgent') LIMIT 3 FOR UPDATE");
+            $alias->execute([$d['nombre'], $d['software']]);
+            $collectMatches($alias->fetchAll());
 
-        // Recupera alias que todavía no existían cuando se combinó el equipo.
-        // Ambos campos conservan el nombre tal como llegó en el correo.
-        $history = $pdo->prepare('SELECT DISTINCT e.id,e.cliente_id FROM copias cp
-            JOIN equipos e ON e.id=cp.equipo_id WHERE cp.equipo=? AND cp.software=? LIMIT 3 FOR UPDATE');
-        $history->execute([$d['nombre'], $d['software']]);
-        $collectMatches($history->fetchAll());
-        $stagedHistory = $pdo->prepare('SELECT DISTINCT e.id,e.cliente_id FROM correo_copias cc
-            JOIN equipos e ON e.id=cc.equipo_id WHERE cc.nombre_recibido=? AND cc.software=? LIMIT 3 FOR UPDATE');
-        $stagedHistory->execute([$d['nombre'], $d['software']]);
-        $collectMatches($stagedHistory->fetchAll());
+            // Recupera alias que todavía no existían cuando se combinó el equipo.
+            // Ambos campos conservan el nombre tal como llegó en el correo.
+            $history = $pdo->prepare('SELECT DISTINCT e.id,e.cliente_id FROM copias cp
+                JOIN equipos e ON e.id=cp.equipo_id WHERE cp.equipo=? AND cp.software=? LIMIT 3 FOR UPDATE');
+            $history->execute([$d['nombre'], $d['software']]);
+            $collectMatches($history->fetchAll());
+            $stagedHistory = $pdo->prepare('SELECT DISTINCT e.id,e.cliente_id FROM correo_copias cc
+                JOIN equipos e ON e.id=cc.equipo_id WHERE cc.nombre_recibido=? AND cc.software=? LIMIT 3 FOR UPDATE');
+            $stagedHistory->execute([$d['nombre'], $d['software']]);
+            $collectMatches($stagedHistory->fetchAll());
 
-        // El hostname del agente también puede ser un alias válido para el equipo combinado.
-        $monitor = $pdo->prepare('SELECT id,cliente_id FROM equipos
-            WHERE nombre=? AND monitor_machine_id IS NOT NULL LIMIT 3 FOR UPDATE');
-        $monitor->execute([$d['nombre']]);
-        $collectMatches($monitor->fetchAll());
+            // El hostname del agente también puede ser un alias válido para el equipo combinado.
+            $monitor = $pdo->prepare('SELECT id,cliente_id FROM equipos
+                WHERE nombre=? AND monitor_machine_id IS NOT NULL LIMIT 3 FOR UPDATE');
+            $monitor->execute([$d['nombre']]);
+            $collectMatches($monitor->fetchAll());
+        }
 
         // Algunos avisos añaden el cliente al final del hostname, por ejemplo
         // "BACKUP_XFRAMED-RADIO ORIHUELA". Solo se acepta si el cliente existe
@@ -667,14 +722,14 @@ function ingesta_guardar(PDO $pdo, array $d): array
 
         $matches = array_values($matchesById);
         $clienteSugeridoId = ingesta_buscar_cliente_unico($pdo, $d['sugerido']);
-        if (!$matches) {
+        if (!$matches && !$nombreEsCliente) {
             // El mismo hostname puede recibir copias de distintos programas. Reutiliza
             // la ficha existente solo si el nombre identifica un unico equipo.
             $sameName = $pdo->prepare('SELECT id,cliente_id FROM equipos WHERE nombre=? LIMIT 3 FOR UPDATE');
             $sameName->execute([$d['nombre']]);
             $matches = $sameName->fetchAll();
         }
-        if (!$matches) {
+        if (!$matches && !$nombreEsCliente) {
             // Respaldo por clave normalizada (sin guiones, espacios ni sufijos) solo si identifica una única ficha.
             $claveBuscada = ingesta_normalizar_clave_equipo($d['nombre']);
             if ($claveBuscada !== '') {
@@ -711,9 +766,12 @@ function ingesta_guardar(PDO $pdo, array $d): array
             $pdo->prepare('UPDATE equipos SET sugerido=COALESCE(?,sugerido),
                     tipo=COALESCE(tipo_manual,COALESCE(?,tipo)),programa=COALESCE(?,programa) WHERE id=?')
                 ->execute([$d['sugerido'], $d['tipo'], $d['programa'], $eq['id']]);
-            // Guarda también el nombre recibido para este software como alias estable.
-            $saveAlias = $pdo->prepare('INSERT IGNORE INTO equipo_nombres (software,nombre,equipo_id) VALUES (?,?,?)');
-            $saveAlias->execute([$d['software'], $d['nombre'], $eq['id']]);
+            // Guarda también el nombre recibido como alias estable, salvo que sea
+            // el nombre del cliente: eso vincularía todas sus copias a esta ficha.
+            if (!$nombreEsCliente) {
+                $saveAlias = $pdo->prepare('INSERT IGNORE INTO equipo_nombres (software,nombre,equipo_id) VALUES (?,?,?)');
+                $saveAlias->execute([$d['software'], $d['nombre'], $eq['id']]);
+            }
         } else {
             // Una copia posterior se asocia a la ficha ya creada por Monitor-Equipos.
             $pdo->prepare('INSERT INTO equipos (nombre,software,origen,sugerido,tipo,programa) VALUES (?,?,?,?,?,?)
