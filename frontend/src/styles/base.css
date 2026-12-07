@@ -26,12 +26,12 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #14171b;
-    --card: #1d2126;
+    --card: #092544;
     --tx: #e6e8ec;
     --mut: #98a2b0;
     --bd: #2c323a;
     --brand: #6db5ff;
-    --brand-s: #1b2e44;
+    --brand-s: #081829;
     --brand-t: #8cc5ff;
     --ok: #5fd193;
     --okb: #15362a;
