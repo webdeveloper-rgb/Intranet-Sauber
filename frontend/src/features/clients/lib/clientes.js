@@ -1,19 +1,25 @@
-import { norm } from '../../../shared/lib/logic';
+import { norm } from "../../../shared/lib/logic";
 
-export const unir = (...valores) => valores.filter(Boolean).join(' · ');
+export const unir = (...valores) => valores.filter(Boolean).join(" · ");
 
 export function sugerirCliente(clientes, sugerido) {
   const busqueda = norm(String(sugerido).trim());
   if (!busqueda) return undefined;
 
-  const exacto = clientes.find((cliente) => [cliente.nombre, cliente.codigo, unir(cliente.nombre, cliente.codigo)]
-    .some((valor) => valor && norm(String(valor)) === busqueda));
+  const exacto = clientes.find((cliente) =>
+    [cliente.nombre, cliente.codigo, unir(cliente.nombre, cliente.codigo)].some(
+      (valor) => valor && norm(String(valor)) === busqueda,
+    ),
+  );
   if (exacto) return exacto;
   if (busqueda.length < 4) return undefined;
 
   const parciales = clientes.filter((cliente) => {
-    const nombre = norm(String(cliente.nombre || ''));
-    return nombre.length >= 4 && (nombre.includes(busqueda) || busqueda.includes(nombre));
+    const nombre = norm(String(cliente.nombre || ""));
+    return (
+      nombre.length >= 4 &&
+      (nombre.includes(busqueda) || busqueda.includes(nombre))
+    );
   });
   return parciales.length === 1 ? parciales[0] : undefined;
 }
