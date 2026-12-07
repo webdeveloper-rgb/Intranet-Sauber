@@ -179,7 +179,7 @@ function exigir_login(): array
 {
     $u = usuario_actual();
     if (!$u) {
-        header('Location: login.php');
+        header('Location: /login.php');
         exit;
     }
     return $u;
